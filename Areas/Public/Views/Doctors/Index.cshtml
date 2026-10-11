@@ -1,0 +1,112 @@
+﻿@*
+    Areas/Public/Views/Doctors/Index.cshtml
+    ------------------------------------------------------------------
+    Public list of doctors with search by name / specialization (GET form -> same page).
+    Cards reuse the template's `doctor-card`; the search box reuses its `find-a-doctor` styles.
+    Removed from the template card: social-links overlay, "years of experience", "department" and lorem text.
+*@
+@model Clinic_Management_System.ViewModels.DoctorsIndexVM
+@{
+    ViewData["Title"] = "Our Doctors";
+    ViewData["Subtitle"] = "Search by doctor name or specialization.";
+    ViewData["MetaDescription"] = "Find a doctor by name or specialization and book your appointment online.";
+    ViewData["BodyClass"] = "doctors-page";
+
+    var hasFilter = !string.IsNullOrWhiteSpace(Model.Name) || Model.SpecializationId.HasValue;
+}
+
+<!-- Search -->
+<section id="doctor-search" class="find-a-doctor section pb-0">
+
+    <div class="container" data-aos="fade-up" data-aos-delay="100">
+        <div class="row justify-content-center">
+            <div class="col-lg-8 text-center">
+                <div class="search-section">
+                    <form class="search-form" asp-area="Public" asp-controller="Doctors" asp-action="Index" method="get">
+                        <div class="search-input-group">
+                            <div class="input-wrapper">
+                                <i class="bi bi-person"></i>
+                                <input type="text" class="form-control" name="name" value="@Model.Name" placeholder="Enter doctor name">
+                            </div>
+                            <div class="select-wrapper">
+                                <i class="bi bi-heart-pulse"></i>
+                                <select class="form-select" name="specializationId">
+                                    <option value="">All Specializations</option>
+                                    @foreach (var s in Model.Specializations)
+                                    {
+                                        <option value="@s.Id" selected="@(Model.SpecializationId == s.Id)">@s.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <button type="submit" class="search-btn">
+                                <i class="bi bi-search"></i>
+                                Search
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</section><!-- /Search -->
+<!-- Doctors Section -->
+<section id="doctors" class="doctors section">
+
+    <div class="container" data-aos="fade-up" data-aos-delay="100">
+
+        @if (hasFilter)
+        {
+            <div class="text-center mb-4">
+                <span>@(Model.Doctors.Count == 1 ? "1 doctor" : $"{Model.Doctors.Count} doctors") found</span>
+                <span class="mx-2">·</span>
+                <a asp-area="Public" asp-controller="Doctors" asp-action="Index">Clear filters</a>
+            </div>
+        }
+
+        <div class="row gy-4 justify-content-center">
+
+            @if (Model.Doctors.Count == 0)
+            {
+                <p class="col-12 text-center text-muted">No doctors found.</p>
+            }
+
+            @for (var i = 0; i < Model.Doctors.Count; i++)
+            {
+                var d = Model.Doctors[i];
+                <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="@((i % 4 + 1) * 100)">
+                    <div class="doctor-card">
+                        <a asp-area="Public" asp-controller="Doctors" asp-action="Details" asp-route-id="@d.Id" class="d-block">
+                            <div class="doctor-image">
+                                <!-- تعديل الحماية هنا: بنتأكد إن User مش بـ null قبل ما نسأل على الصورة -->
+                                @if (d.User != null && !string.IsNullOrWhiteSpace(d.User.ProfilePicture))
+                                {
+                                    <img src="@d.User.ProfilePicture" alt="@d.User.Name" class="img-fluid">
+                                }
+                                else
+                                {
+                                    @* No photo uploaded: neutral placeholder *@
+                                    <div class="d-flex align-items-center justify-content-center h-100 bg-light">
+                                        <i class="bi bi-person-fill" style="font-size: 4rem; color: var(--accent-color);"></i>
+                                    </div>
+                                }
+                            </div>
+                        </a>
+                        <div class="doctor-content">
+                            <h4>
+                                <!-- تعديل الحماية هنا: لو اليوزر مش موجود بيعرض Unknown Doctor عشان السيستم ما يقعش -->
+                                <a asp-area="Public" asp-controller="Doctors" asp-action="Details" asp-route-id="@d.Id" class="text-reset text-decoration-none">@(d.User?.Name ?? "Unknown Doctor")</a>
+                            </h4>
+                            <!-- تعديل الحماية هنا: بنتأكد إن التخصص موجود برضو -->
+                            <span class="specialty">@(d.Specialization?.Name ?? "General")</span>
+                            <a asp-area="Patient" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@d.Id" class="btn-appointment">Book Appointment</a>
+                        </div>
+                    </div>
+                </div><!-- End Doctor Card -->
+            }
+
+        </div>
+
+    </div>
+
+</section><!-- /Doctors Section -->

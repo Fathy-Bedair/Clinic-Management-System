@@ -1,0 +1,52 @@
+﻿@*
+    Areas/Public/Views/Account/ValidateOTP.cshtml
+    ------------------------------------------------------------------
+    Model: string (the userId). The POST action takes (string userId, string otp).
+    IMPORTANT: in the controller use  return View(model: userId);  (View(userId) is treated as a VIEW NAME and throws).
+    The code is valid for 10 minutes (ValidTo = now + 10 min in the controller).
+*@
+@model string
+@{
+    ViewData["Title"] = "Verify Code";
+    ViewData["Subtitle"] = "Enter the code we sent to your email.";
+    ViewData["BodyClass"] = "verify-otp-page";
+    ViewData["HidePageTitle"] = true;
+
+}
+
+@section Styles {
+    <partial name="_AccountStyles" />
+}
+
+<section id="verify-otp" class="contact section">
+
+    <div class="container" data-aos="fade-up" data-aos-delay="100">
+        <div class="row justify-content-center">
+            <div class="col-lg-5 col-md-8">
+                <div class="contact-form-card">
+                    <h2>Check Your Email</h2>
+                    <p>We sent a 4-digit code to your email. It expires in 10 minutes.</p>
+
+                    <form asp-area="Public" asp-controller="Account" asp-action="ValidateOTP" method="post">
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                        <input type="hidden" name="userId" value="@Model" />
+
+                        <div class="mb-4">
+                            <label for="otp" class="form-label">Verification Code</label>
+                            <input id="otp" name="otp" class="form-control text-center" style="letter-spacing: 0.5rem; font-size: 1.5rem;"
+                                   inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" placeholder="••••" required />
+                        </div>
+
+                        <button type="submit" class="btn btn-submit">Verify Code</button>
+                    </form>
+
+                    <div class="text-center mt-4">
+                        Didn't receive it?
+                        <a asp-area="Public" asp-controller="Account" asp-action="ForgetPassword">Send a new code</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</section>

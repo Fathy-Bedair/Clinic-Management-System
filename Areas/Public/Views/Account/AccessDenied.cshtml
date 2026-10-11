@@ -1,0 +1,46 @@
+﻿@{
+    ViewData["Title"] = "Access Denied";
+    ViewData["HidePageTitle"] = true;
+    Layout = "_Layout";
+}
+
+<section class="section light-background py-5" style="min-height: 70vh; display: flex; align-items: center;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-6 col-md-8">
+                <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+
+                    <!-- الهيدر باللون الأحمر للتعبير عن الرفض/الخطر -->
+                    <div class="card-header bg-danger text-white text-center py-4">
+                        <i class="bi bi-shield-lock-fill display-4 mb-2 d-block"></i>
+                        <h3 class="mb-0 fw-bold">Access Denied</h3>
+                    </div>
+
+                    <div class="card-body p-5 text-center">
+                        <h4 class="text-secondary fw-bold mb-3">403 - Forbidden Error</h4>
+                        <p class="text-muted mb-4 fs-5">
+                            Sorry, you don't have the required permissions to access this page or perform this action.
+                        </p>
+
+                        <hr class="mb-4">
+
+                        <!-- أزرار الرجوع -->
+                        <div class="d-flex justify-content-center gap-3">
+                            <a asp-area="Public" asp-controller="Home" asp-action="Index" class="btn btn-primary px-4 py-2 fw-bold rounded-pill">
+                                <i class="bi bi-house-door me-2"></i> Back to Home
+                            </a>
+                            <!-- لو اليوزر مسجل دخول، ممكن نرجع لصفحة البروفايل بتاعه -->
+                            @if (User.Identity?.IsAuthenticated == true)
+                            {
+                                <a asp-area="Patient" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary px-4 py-2 fw-bold rounded-pill">
+                                    My Dashboard
+                                </a>
+                            }
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

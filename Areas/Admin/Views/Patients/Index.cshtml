@@ -34,13 +34,13 @@
                         foreach (var item in Model)
                         {
                             <tr>
-                                <td class="font-weight-bold text-primary">@item.Name</td>
+                                 <td class="font-weight-bold text-primary">@item.User.Name</td> 
                                 <td>@item.DateOfBirth.ToString("dd MMM yyyy")</td>
                                 <td>@item.Gender.ToString()</td>
                                 <td class="text-center">
                                     <span class="badge badge-info px-2 py-1">@(item.BloodType ?? "N/A")</span>
                                 </td>
-                                <td>@(item.PhoneNumber ?? "Not Provided")</td>
+                                 <td>@(item.User.PhoneNumber ?? "Not Provided")</td> 
                                 <td class="text-center">
                                     <!-- Details Button -->
                                     <a asp-area="Admin" asp-controller="Patients" asp-action="Details" asp-route-id="@item.Id" class="btn btn-info btn-circle btn-sm shadow-sm" title="View Details">
@@ -49,11 +49,7 @@
                                     <!-- Edit Button -->
                                     <a asp-area="Admin" asp-controller="Patients" asp-action="Edit" asp-route-id="@item.Id" class="btn btn-warning btn-circle btn-sm shadow-sm" title="Edit Patient">
                                         <i class="fas fa-edit"></i>
-                                    </a>
-                                    <!-- Delete Button -->
-                                    <a asp-area="Admin" asp-controller="Patients" asp-action="Delete" asp-route-id="@item.Id" class="btn btn-danger btn-circle btn-sm shadow-sm" title="Delete Patient">
-                                        <i class="fas fa-trash"></i>
-                                    </a>
+                                    </a>                                    
                                 </td>
                             </tr>
                         }

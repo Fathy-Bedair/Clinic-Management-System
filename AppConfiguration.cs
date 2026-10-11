@@ -1,4 +1,9 @@
-﻿namespace Clinic_Management_System
+﻿using Clinic_Management_System.Utitlies;
+using Clinic_Management_System.Utitlies.DbInitializer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
+
+namespace Clinic_Management_System
 {
     public static class AppConfiguration
     {
@@ -15,6 +20,21 @@
             services.AddScoped<IRepository<Doctor>, Repository<Doctor>>();
             services.AddScoped<IRepository<Appointment>, Repository<Appointment>>();
             services.AddScoped<IRepository<Patient>, Repository<Patient>>();
+            services.AddScoped<IRepository<ApplicationUserOTP>, Repository<ApplicationUserOTP>>();
+
+            services.AddTransient<IEmailSender, EmailSender>();
+
+            services.AddScoped<IDbInitializer, DbInitializer>();
+
+            services.AddIdentity<ApplicationUser, IdentityRole>(option=>
+            {
+                option.User.RequireUniqueEmail = true;
+                option.Password.RequiredLength = 8;
+                option.SignIn.RequireConfirmedEmail = true; 
+            })
+                .AddEntityFrameworkStores<ApplicationDbContext>()
+                .AddDefaultTokenProviders();
+
 
         }
     }

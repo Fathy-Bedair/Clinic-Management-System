@@ -36,15 +36,15 @@
                         foreach (var item in Model)
                         {
                             <tr>
-                                <td class="font-weight-bold text-gray-800">@item.Name</td>
+                                 <td class="font-weight-bold text-gray-800">@item.User.Name</td>
 
                                 <!-- بنعرض اسم التخصص من خلال الـ Navigation Property -->
                                 <td>@item.Specialization?.Name</td>
 
-                                <td>@item.PhoneNumber</td>
+                                <td>@item.User.PhoneNumber</td>
 
                                 <td class="text-center">
-                                    @if (item.IsActive)
+                                    @if (item.User.IsActive)
                                     {
                                         <span class="badge badge-success px-2 py-1">Active</span>
                                     }
@@ -52,7 +52,7 @@
                                     {
                                         <span class="badge badge-danger px-2 py-1">Inactive</span>
                                     }
-                                </td>
+                                </td> 
 
                                 <td class="text-center">
                                     <!-- Details Button -->
@@ -62,10 +62,6 @@
                                     <!-- Edit Button -->
                                     <a asp-area="Admin" asp-controller="Doctors" asp-action="Edit" asp-route-id="@item.Id" class="btn btn-warning btn-circle btn-sm" title="Edit">
                                         <i class="fas fa-edit"></i>
-                                    </a>
-                                    <!-- Delete Button -->
-                                    <a asp-area="Admin" asp-controller="Doctors" asp-action="Delete" asp-route-id="@item.Id" class="btn btn-danger btn-circle btn-sm" title="Delete">
-                                        <i class="fas fa-trash"></i>
                                     </a>
                                 </td>
                             </tr>

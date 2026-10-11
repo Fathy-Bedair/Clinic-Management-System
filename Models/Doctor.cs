@@ -5,17 +5,15 @@ namespace Clinic_Management_System.Models
     public class Doctor
     {
         public int Id { get; set; }
+        public string UserId { get; set; } = string.Empty;
         public int SpecializationId { get; set; }
-        [ValidateNever]
-        public Specialization Specialization { get; set; } = null!;
-        [MinLength(7)]
-        [MaxLength(150)]
-        public string Name { get; set; } = string.Empty;
-        [ValidEgyptianPhone]
-        public string PhoneNumber { get; set; } = string.Empty;
         public decimal ConsultationFee { get; set; }
         public int YearsOfExperience { get; set; }
-        public bool IsActive { get; set; }
+
+        [ValidateNever]
+        public ApplicationUser User { get; set; } = null!;
+        [ValidateNever]
+        public Specialization Specialization { get; set; } = null!;
         [ValidateNever]
         public List<DoctorSchedule> Schedules { get; set; }
         [ValidateNever]

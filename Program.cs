@@ -1,3 +1,5 @@
+using Clinic_Management_System.Utitlies.DbInitializer;
+
 namespace Clinic_Management_System
 {
     public class Program
@@ -12,6 +14,10 @@ namespace Clinic_Management_System
 
             var app = builder.Build();
 
+            var scope = app.Services.CreateScope();
+            var service = scope.ServiceProvider.GetService<IDbInitializer>();
+            service!.Initialize();
+
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {
@@ -21,6 +27,7 @@ namespace Clinic_Management_System
             }
 
             app.UseHttpsRedirection();
+            app.UseStaticFiles();
             app.UseRouting();
 
             app.UseAuthorization();

@@ -1,4 +1,4 @@
-﻿@model Patient
+﻿@model Clinic_Management_System.ViewModels.EditPatientVM
 
 @{
     ViewData["Title"] = "Edit Patient";
@@ -27,32 +27,43 @@
                     <!-- الحقل المخفي مهم جداً لعملية التحديث -->
                     <input type="hidden" asp-for="Id" />
 
-                    <!-- Full Name -->
-                    <div class="form-group">
-                        <label asp-for="Name" class="control-label font-weight-bold">Full Name <span class="text-danger">*</span></label>
-                        <input asp-for="Name" class="form-control" />
-                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    <!-- Full Name & Email -->
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label asp-for="Name" class="control-label font-weight-bold">Full Name <span class="text-danger">*</span></label>
+                            <input asp-for="Name" class="form-control" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label asp-for="Email" class="control-label font-weight-bold">Email Address <span class="text-danger">*</span></label>
+                            <input asp-for="Email" class="form-control" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
                     </div>
 
-                    <!-- Date of Birth & Gender -->
+                    <!-- Phone Number & Date of Birth -->
                     <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label asp-for="PhoneNumber" class="control-label font-weight-bold">Phone Number <span class="text-danger">*</span></label>
+                            <input asp-for="PhoneNumber" class="form-control" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                        </div>
                         <div class="form-group col-md-6">
                             <label asp-for="DateOfBirth" class="control-label font-weight-bold">Date of Birth <span class="text-danger">*</span></label>
                             <input asp-for="DateOfBirth" type="date" class="form-control" />
                             <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
                         </div>
+                    </div>
+
+                    <!-- Gender & Blood Type -->
+                    <div class="form-row">
                         <div class="form-group col-md-6">
                             <label asp-for="Gender" class="control-label font-weight-bold">Gender <span class="text-danger">*</span></label>
-                            <!-- بافتراض إن Gender عبارة عن Enum -->
-                            <select asp-for="Gender" class="form-control" asp-items="Html.GetEnumSelectList<PGender>()">
+                            <select asp-for="Gender" class="form-control" asp-items="Html.GetEnumSelectList<Clinic_Management_System.Models.PGender>()">
                                 <option value="">-- Select Gender --</option>
                             </select>
                             <span asp-validation-for="Gender" class="text-danger small"></span>
                         </div>
-                    </div>
-
-                    <!-- Blood Type & Emergency Contact -->
-                    <div class="form-row">
                         <div class="form-group col-md-6">
                             <label asp-for="BloodType" class="control-label font-weight-bold">Blood Type</label>
                             <select asp-for="BloodType" class="form-control">
@@ -68,20 +79,17 @@
                             </select>
                             <span asp-validation-for="BloodType" class="text-danger small"></span>
                         </div>
-                        <div class="form-group col-md-6">
-                            <label asp-for="PhoneNumber" class="control-label font-weight-bold">Emergency Contact</label>
-                            <input asp-for="PhoneNumber" class="form-control" placeholder="Optional" />
-                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
-                        </div>
                     </div>
 
-                    <!-- System Account ID -->
-                    @*<div class="form-group">
-                        <label asp-for="UserId" class="control-label font-weight-bold">System Account ID</label>
-                        <input asp-for="UserId" class="form-control" readonly />
-                        <span asp-validation-for="UserId" class="text-danger small"></span>
-                        <small class="form-text text-muted">Account ID is linked to identity and cannot be edited directly.</small>
-                    </div>*@
+                    <!-- Is Active Switch (Soft Delete / Block) -->
+                    <div class="form-group bg-light p-3 rounded mt-2 border">
+                        <div class="custom-control custom-switch">
+                            <input asp-for="IsActive" class="custom-control-input" id="IsActiveSwitch">
+                            <label class="custom-control-label font-weight-bold text-danger" for="IsActiveSwitch">
+                                Active Status
+                            </label>
+                        </div>
+                    </div>
 
                     <hr />
 
@@ -101,7 +109,5 @@
 </div>
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
+    <partial name="_ValidationScriptsPartial" />
 }

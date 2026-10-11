@@ -1,4 +1,4 @@
-﻿@model Doctor
+﻿@model CreateDoctorVM
 
 @{
     ViewData["Title"] = "Add Doctor";
@@ -23,20 +23,30 @@
                 <form asp-area="Admin" asp-controller="Doctors" asp-action="Create" method="post">
                     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-                    <!-- Full Name -->
-                    <div class="form-group">
-                        <label asp-for="Name" class="control-label font-weight-bold">Full Name <span class="text-danger">*</span></label>
-                        <input asp-for="Name" class="form-control" placeholder="e.g. Dr. Ahmed Ali" />
-                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    <!-- Full Name & Email -->
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label asp-for="Name" class="control-label font-weight-bold">Full Name <span class="text-danger">*</span></label>
+                            <input asp-for="Name" class="form-control" placeholder="e.g. Dr. Ahmed Ali" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label asp-for="Email" class="control-label font-weight-bold">Email Address <span class="text-danger">*</span></label>
+                            <input asp-for="Email" class="form-control" placeholder="doctor@clinic.com" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
                     </div>
 
                     <!-- Specialization & Phone Number -->
                     <div class="form-row">
                         <div class="form-group col-md-6">
                             <label asp-for="SpecializationId" class="control-label font-weight-bold">Specialization <span class="text-danger">*</span></label>
-                            <!-- الـ ViewBag.Specializations هتيجي من الـ Controller -->
-                            <select asp-for="SpecializationId" class="form-control" asp-items="ViewBag.Specializations">
+                            <select class="form-select" name="specializationId">
                                 <option value="">-- Select Specialization --</option>
+                                @foreach (var s in Model.Specializations)
+                                {
+                                    <option value="@s.Id" selected="@(Model.SpecializationId == s.Id)">@s.Name</option>
+                                }
                             </select>
                             <span asp-validation-for="SpecializationId" class="text-danger small"></span>
                         </div>
@@ -61,22 +71,6 @@
                         </div>
                     </div>
 
-                    <!-- System Account ID -->
-                    @*<div class="form-group">
-                        <label asp-for="UserId" class="control-label font-weight-bold">System Account ID <span class="text-danger">*</span></label>
-                        <input asp-for="UserId" class="form-control" placeholder="Enter ASP.NET Identity User ID" />
-                        <span asp-validation-for="UserId" class="text-danger small"></span>
-                        <small class="form-text text-muted">The unique ID of the user account linked to this doctor.</small>
-                    </div>*@
-
-                    <!-- Is Active Switch -->
-                    <div class="form-group">
-                        <div class="custom-control custom-switch">
-                            <input asp-for="IsActive" class="custom-control-input" id="IsActiveSwitch" checked>
-                            <label class="custom-control-label font-weight-bold" for="IsActiveSwitch">Active Status</label>
-                        </div>
-                    </div>
-
                     <hr />
 
                     <!-- Action Buttons -->
@@ -95,7 +89,5 @@
 </div>
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
+    <partial name="_ValidationScriptsPartial" />
 }

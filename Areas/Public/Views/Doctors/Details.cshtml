@@ -1,0 +1,130 @@
+﻿@*
+    Areas/Public/Views/Doctors/Details.cshtml
+    ------------------------------------------------------------------
+    Doctor profile: photo, name, specialization, bio, consultation fee + "Book Appointment".
+    The template has no doctor-details page, so this reuses its `doctor-card` on the left and a small
+    scoped style block (theme variables) for the info card on the right.
+*@
+@model Doctor
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.User.Name;
+    ViewData["Subtitle"] = Model.Specialization.Name;
+    ViewData["MetaDescription"] = $"{Model.User.Name} - {Model.Specialization.Name}. Book your appointment online.";
+    ViewData["BodyClass"] = "doctor-details-page";
+
+    var currency = "EGP";   // TODO: move to configuration if you ever need another currency
+}
+
+@section Styles {
+    <style>
+        .doctor-profile .doctor-card:hover {
+            transform: none;
+        }
+
+        .doctor-profile .info-card {
+            background: var(--surface-color);
+            border-radius: 15px;
+            padding: 30px;
+            height: 100%;
+            box-shadow: 0 5px 20px color-mix(in srgb, var(--default-color), transparent 90%);
+        }
+
+            .doctor-profile .info-card h3 {
+                font-size: 20px;
+                font-weight: 700;
+                color: var(--heading-color);
+                margin-bottom: 15px;
+            }
+
+        .doctor-profile .info-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+            .doctor-profile .info-row i {
+                width: 45px;
+                height: 45px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 20px;
+                color: var(--accent-color);
+                background: color-mix(in srgb, var(--accent-color), transparent 90%);
+            }
+
+            .doctor-profile .info-row span {
+                display: block;
+                font-size: 13px;
+                color: color-mix(in srgb, var(--default-color), transparent 30%);
+            }
+
+            .doctor-profile .info-row strong {
+                font-size: 18px;
+                color: var(--heading-color);
+            }
+    </style>
+}
+
+<!-- Doctor Profile Section ("doctors" class is needed for the template's doctor-card styles) -->
+<section id="doctor-profile" class="doctors doctor-profile section">
+
+    <div class="container" data-aos="fade-up" data-aos-delay="100">
+        <div class="row g-4">
+
+            <div class="col-lg-4">
+                <div class="doctor-card">
+                    <div class="doctor-image">
+                        @if (!string.IsNullOrWhiteSpace(Model.User.ProfilePicture))
+                        {
+                            <img src="@Model.User.ProfilePicture" alt="@Model.User.Name" class="img-fluid">
+                        }
+                        else
+                        {
+                            <div class="d-flex align-items-center justify-content-center h-100 bg-light">
+                                <i class="bi bi-person-fill" style="font-size: 4rem; color: var(--accent-color);"></i>
+                            </div>
+                        }
+                    </div>
+                    <div class="doctor-content">
+                        <h4>@Model.User.Name</h4>
+                        <span class="specialty">@Model.Specialization.Name</span>
+                        <a asp-area="Patient" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@Model.Id" class="btn-appointment">Book Appointment</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="info-card">
+
+                    <h3>Doctor Information</h3>
+                    <div class="info-row mt-4">
+                        <i class="bi bi-award"></i>
+                        <div>
+                            <span>Years of Experience</span>
+                            <strong>@Model.YearsOfExperience Years</strong>
+                        </div>
+                    </div>
+
+                    <div class="info-row">
+                        <i class="bi bi-cash-coin"></i>
+                        <div>
+                            <span>Consultation Fee</span>
+                            <strong>@Model.ConsultationFee.ToString("0.##", CultureInfo.InvariantCulture) @currency</strong>
+                        </div>
+                    </div>
+
+                    <a asp-area="Public" asp-controller="Doctors" asp-action="Index">
+                        <i class="bi bi-arrow-left"></i> Back to Doctors
+                    </a>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</section><!-- /Doctor Profile Section -->

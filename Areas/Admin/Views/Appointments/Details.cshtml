@@ -44,21 +44,21 @@
             <div class="card-body">
 
                 <!-- Patient Info -->
-                <div class="row mb-3">
+                 <div class="row mb-3">
                     <div class="col-sm-4 font-weight-bold text-gray-800">Patient Name:</div>
                     <div class="col-sm-8 text-gray-600">
-                        <i class="fas fa-user-injured fa-sm text-muted mr-1"></i> @Model.Patient?.Name
+                        <i class="fas fa-user-injured fa-sm text-muted mr-1"></i> @Model.Patient?.User.Name
                     </div>
-                </div>
+                </div> 
                 <hr />
 
                 <!-- Doctor Info -->
-                <div class="row mb-3">
+                 <div class="row mb-3">
                     <div class="col-sm-4 font-weight-bold text-gray-800">Doctor Name:</div>
                     <div class="col-sm-8 text-gray-600">
-                        <i class="fas fa-user-md fa-sm text-muted mr-1"></i> Dr. @Model.Doctor?.Name
+                        <i class="fas fa-user-md fa-sm text-muted mr-1"></i> Dr. @Model.Doctor?.User.Name
                     </div>
-                </div>
+                </div> 
                 <hr />
 
                 <!-- Date & Time -->

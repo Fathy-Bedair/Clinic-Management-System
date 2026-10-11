@@ -1,6 +1,4 @@
-﻿using Clinic_Management_System.Validations;
-
-namespace Clinic_Management_System.Models
+﻿namespace Clinic_Management_System.Models
 {
     public enum PGender
     {
@@ -10,14 +8,12 @@ namespace Clinic_Management_System.Models
     public class Patient
     {
         public int Id { get; set; }
-        [MinLength(7)]
-        [MaxLength(150)]
-        public string Name { get; set; } = string.Empty;
+        public string UserId { get; set; } = string.Empty;
         public DateTime DateOfBirth { get; set; }
         public PGender Gender { get; set; }
-        public string BloodType { get; set; } = string.Empty;
-        [ValidEgyptianPhone]
-        public string PhoneNumber { get; set; } = string.Empty;
+        public string? BloodType { get; set; }
+        [ValidateNever]
+        public ApplicationUser User { get; set; } = null!;
         [ValidateNever]
         public List<Appointment> Appointments { get; set; }
         [ValidateNever]

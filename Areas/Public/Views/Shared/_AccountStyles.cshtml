@@ -1,0 +1,42 @@
+﻿@*
+    Areas/Public/Views/Shared/_AccountStyles.cshtml
+    The template's .contact-form-card only styles .form-control (with a big bottom margin).
+    This tightens the spacing so validation messages sit right under their field, and styles <select> to match.
+    Used by every Account view:  @section Styles { <partial name="_AccountStyles" /> }
+*@
+@if (ViewData["HidePageTitle"] as bool? == true)
+{
+    @* The page-title banner is what normally pushes content below the fixed header.
+     When it is hidden, add that space manually (topbar 40px + navbar ~72px + breathing room). *@
+    <style>
+        .contact.section {
+            padding-top: 150px;
+        }
+    </style>
+}
+
+<style>
+    .contact .contact-form-card .form-control,
+    .contact .contact-form-card .form-select {
+        margin-bottom: 4px;
+    }
+
+    .contact .contact-form-card .form-label {
+        font-weight: 500;
+        margin-bottom: 6px;
+    }
+
+    .contact .contact-form-card .form-select {
+        border-radius: 8px;
+        border: 1px solid color-mix(in srgb, var(--default-color), transparent 80%);
+        height: calc(3.5rem + 2px);
+        padding: 0 2.25rem 0 20px;
+        background-color: var(--surface-color);
+        color: var(--default-color);
+    }
+
+        .contact .contact-form-card .form-select:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--accent-color), transparent 90%);
+        }
+</style>

@@ -70,8 +70,8 @@
                         foreach (var item in Model)
                         {
                             <tr>
-                                <td class="font-weight-bold">@item.Patient?.Name</td>
-                                <td>@item.Doctor?.Name</td>
+                                 <td class="font-weight-bold">@item.Patient?.User.Name</td>
+                                <td>@item.Doctor?.User.Name</td> 
                                 <td>@item.AppointmentDate.ToString("dd MMM yyyy")</td>
                                 <td>@item.AppointmentTime.ToString("hh:mm tt")</td>
                                 <td class="text-center">

@@ -1,13 +1,12 @@
-﻿@model Doctor
+﻿@model Clinic_Management_System.ViewModels.EditDoctorVM
 
 @{
     ViewData["Title"] = "Edit Doctor";
     Layout = "_AdminLayout";
 }
 
-<!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0 text-gray-800">Edit Doctor Details</h1>
+    <h1 class="h3 mb-0 text-gray-800">Edit Doctor: @Model.Name</h1>
     <a asp-area="Admin" asp-controller="Doctors" asp-action="Index" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
         <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to List
     </a>
@@ -21,25 +20,35 @@
             </div>
             <div class="card-body">
                 <form asp-area="Admin" asp-controller="Doctors" asp-action="Edit" method="post">
-
                     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-                    <!-- الحقل المخفي للـ ID -->
+                    <!-- حقل مخفي لـ ID الدكتور عشان يتبعت للـ POST -->
                     <input type="hidden" asp-for="Id" />
 
-                    <!-- Full Name -->
-                    <div class="form-group">
-                        <label asp-for="Name" class="control-label font-weight-bold">Full Name <span class="text-danger">*</span></label>
-                        <input asp-for="Name" class="form-control" />
-                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    <!-- Full Name & Email -->
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label asp-for="Name" class="control-label font-weight-bold">Full Name <span class="text-danger">*</span></label>
+                            <input asp-for="Name" class="form-control" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label asp-for="Email" class="control-label font-weight-bold">Email Address <span class="text-danger">*</span></label>
+                            <input asp-for="Email" class="form-control" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
                     </div>
 
                     <!-- Specialization & Phone Number -->
                     <div class="form-row">
                         <div class="form-group col-md-6">
                             <label asp-for="SpecializationId" class="control-label font-weight-bold">Specialization <span class="text-danger">*</span></label>
-                            <select asp-for="SpecializationId" class="form-control" asp-items="ViewBag.Specializations">
+                            <select class="form-select" name="specializationId">
                                 <option value="">-- Select Specialization --</option>
+                                @foreach (var s in Model.Specializations)
+                                {
+                                    <option value="@s.Id" selected="@(Model.SpecializationId == s.Id)">@s.Name</option>
+                                }
                             </select>
                             <span asp-validation-for="SpecializationId" class="text-danger small"></span>
                         </div>
@@ -64,19 +73,13 @@
                         </div>
                     </div>
 
-                    <!-- System Account ID -->
-                    @*<div class="form-group">
-                        <label asp-for="UserId" class="control-label font-weight-bold">System Account ID <span class="text-danger">*</span></label>
-                        <input asp-for="UserId" class="form-control" readonly />
-                        <span asp-validation-for="UserId" class="text-danger small"></span>
-                        <small class="form-text text-muted">Account ID cannot be changed once assigned. If needed, re-create the doctor profile.</small>
-                    </div>*@
-
-                    <!-- Is Active Switch -->
-                    <div class="form-group">
+                    <!-- Is Active Switch (Soft Delete Tool) -->
+                    <div class="form-group bg-light p-3 rounded mt-2 border">
                         <div class="custom-control custom-switch">
                             <input asp-for="IsActive" class="custom-control-input" id="IsActiveSwitch">
-                            <label class="custom-control-label font-weight-bold" for="IsActiveSwitch">Active Status</label>
+                            <label class="custom-control-label font-weight-bold text-danger" for="IsActiveSwitch">
+                                Active Status (Uncheck to Disable/Soft Delete this Doctor)
+                            </label>
                         </div>
                     </div>
 
@@ -84,8 +87,8 @@
 
                     <!-- Action Buttons -->
                     <div class="form-group mb-0">
-                        <button type="submit" class="btn btn-warning px-4 text-dark font-weight-bold">
-                            <i class="fas fa-sync-alt mr-1"></i> Update Doctor
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="fas fa-save mr-1"></i> Update Doctor
                         </button>
                         <a asp-area="Admin" asp-controller="Doctors" asp-action="Index" class="btn btn-light border">
                             Cancel
@@ -98,7 +101,5 @@
 </div>
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
+    <partial name="_ValidationScriptsPartial" />
 }

@@ -1,0 +1,107 @@
+﻿@*
+    Areas/Public/Views/Home/About.cshtml
+    ------------------------------------------------------------------
+    Static page: information about the clinic.
+    TODO: replace the placeholder texts below with the clinic's real story / wording.
+
+    The template's fake stats (patients treated, years of experience) and the
+    "Accreditations & Certifications" logos were removed - add them back only when they are real.
+    "How It Works" describes what the system actually does (find a doctor, book online,
+    records, manage appointments) - edit or remove as you like.
+*@
+@{
+    ViewData["Title"] = "About Us";
+    ViewData["Subtitle"] = "Learn more about our clinic and how we take care of our patients.";
+    ViewData["MetaDescription"] = "About our clinic: experienced doctors, online booking and your medical records in one place.";
+    ViewData["BodyClass"] = "about-page";
+}
+
+<!-- About Section -->
+<section id="about" class="about section">
+
+    <div class="container" data-aos="fade-up" data-aos-delay="100">
+
+        <div class="row align-items-center">
+            <div class="col-lg-6" data-aos="fade-right" data-aos-delay="100">
+                <div class="about-content">
+                    <h2>Compassionate Care for Every Family</h2>
+                    <p class="lead">
+                        We bring experienced doctors from several specializations together in one clinic, so you
+                        can find the right care in one place.
+                    </p>
+
+                    <p>
+                        Our team is committed to listening, explaining, and treating every patient with respect. With our
+                        online system you can find a doctor, check their available times, and book your appointment in a few
+                        steps — then keep track of your visits and medical records from your own account.
+                    </p>
+                </div><!-- End About Content -->
+            </div>
+
+            <div class="col-lg-6" data-aos="fade-left" data-aos-delay="200">
+                <div class="image-wrapper">
+                    <img src="~/assets/img/health/facilities-6.webp" class="img-fluid main-image" alt="Our clinic">
+                    <div class="floating-image" data-aos="zoom-in" data-aos-delay="400">
+                        <img src="~/assets/img/health/staff-8.webp" class="img-fluid" alt="Our medical team">
+                    </div>
+                </div><!-- End Image Wrapper -->
+            </div>
+        </div>
+
+        <div class="values-section" data-aos="fade-up" data-aos-delay="300">
+            <div class="row">
+                <div class="col-lg-12 text-center">
+                    <h3>How It Works</h3>
+                    <p class="section-description">
+                        From finding a doctor to following your records, everything happens in one
+                        place
+                    </p>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="100">
+                    <div class="value-item">
+                        <div class="value-icon">
+                            <i class="bi bi-search"></i>
+                        </div>
+                        <h4>Find the Right Doctor</h4>
+                        <p>Browse our doctors by specialization or name and read their profiles before you book.</p>
+                    </div>
+                </div>
+
+                <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="200">
+                    <div class="value-item">
+                        <div class="value-icon">
+                            <i class="bi bi-calendar-check"></i>
+                        </div>
+                        <h4>Book Online</h4>
+                        <p>Choose a doctor, see the available times, and confirm your appointment in a few steps.</p>
+                    </div>
+                </div>
+
+                <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="300">
+                    <div class="value-item">
+                        <div class="value-icon">
+                            <i class="bi bi-file-earmark-medical"></i>
+                        </div>
+                        <h4>Your Records in One Place</h4>
+                        <p>Access your medical records, prescriptions and attachments from your own account.</p>
+                    </div>
+                </div>
+
+                <div class="col-lg-3 col-md-6" data-aos="fade-up" data-aos-delay="400">
+                    <div class="value-item">
+                        <div class="value-icon">
+                            <i class="bi bi-clock-history"></i>
+                        </div>
+                        <h4>Manage Your Appointments</h4>
+                        <p>Follow your upcoming appointments and cancel them when your plans change.</p>
+                    </div>
+                </div>
+            </div><!-- End Values Row -->
+        </div><!-- End Values Section -->
+
+    </div>
+
+</section><!-- /About Section -->

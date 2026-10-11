@@ -1,0 +1,292 @@
+﻿@*
+    Areas/Public/Views/Shared/_Layout.cshtml
+    ------------------------------------------------------------------
+    Based on the "Clinic" BootstrapMade template, trimmed to the pages this project has:
+        Home (Index, About, Contact) | Doctors (Index, Details) | Account (Login, Register, Logout, AccessDenied)
+
+    Setup:
+      1) Copy the template's `assets` folder to  wwwroot/assets
+      2) Areas/Public/Views/_ViewStart.cshtml      ->  Layout = "_Layout";
+      3) Areas/Public/Views/_ViewImports.cshtml    ->  @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+
+    Per-view options (set at the top of each view):
+      ViewData["Title"]         -> <title> + page heading + breadcrumb
+      ViewData["Subtitle"]      -> small paragraph under the page heading (optional)
+      ViewData["BodyClass"]     -> body class, e.g. "about-page" (optional)
+      ViewData["HidePageTitle"] -> true to hide the page-title banner (used on Home)
+
+    Optional sections in views:
+      @section Styles  { ... }   -> extra CSS in <head>
+      @section Scripts { ... }   -> extra JS after main.js (e.g. _ValidationScriptsPartial on Login/Register)
+*@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    // Returns "active" when the current page matches the given controller (and action, if provided)
+    string Active(string c, string a = null) =>
+        string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
+        (a == null || string.Equals(action, a, StringComparison.OrdinalIgnoreCase))
+            ? "active" : "";
+
+    var pageTitle = ViewData["Title"]?.ToString() ?? "Clinic";
+    var hidePageTitle = ViewData["HidePageTitle"] as bool? == true;
+    var bodyClass = ViewData["BodyClass"]?.ToString() ?? "public-page";
+
+    // Auth-aware navigation: signed-in users get a link to the dashboard of their own area
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    var dashboardArea = User.IsInRole("Admin") ? "Admin"
+                      : User.IsInRole("Doctor") ? "Doctor"
+                      : "Patient";
+}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>@pageTitle - Clinic</title>
+    <meta name="description" content="@(ViewData["MetaDescription"] ?? "")">
+
+    <!-- Favicons -->
+    <link href="~/assets/img/favicon.png" rel="icon">
+    <link href="~/assets/img/apple-touch-icon.png" rel="apple-touch-icon">
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com" rel="preconnect">
+    <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Montserrat:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Lato:ital,wght@0,100;0,300;0,400;0,700;0,900;1,100;1,300;1,400;1,700;1,900&display=swap"
+          rel="stylesheet">
+
+    <!-- Vendor CSS Files -->
+    <link href="~/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="~/assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+    <link href="~/assets/vendor/aos/aos.css" rel="stylesheet">
+    <link href="~/assets/vendor/glightbox/css/glightbox.min.css" rel="stylesheet">
+    <link href="~/assets/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <link href="~/assets/vendor/swiper/swiper-bundle.min.css" rel="stylesheet">
+
+    <!-- Main CSS File -->
+    <link href="~/assets/css/main.css" rel="stylesheet" asp-append-version="true">
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+
+<body class="@bodyClass">
+
+    <header id="header" class="header fixed-top">
+
+        <!-- Top Bar (TODO: pull these values from configuration) -->
+        <div class="topbar d-flex align-items-center dark-background">
+            <div class="container d-flex justify-content-center justify-content-md-start">
+                <div class="contact-info d-flex align-items-center">
+                    <i class="bi bi-envelope d-flex align-items-center"><a href="mailto:contact@example.com">contact@example.com</a></i>
+                    <i class="bi bi-phone d-flex align-items-center ms-4"><span>+20 100 000 0000</span></i>
+                </div>
+            </div>
+        </div><!-- End Top Bar -->
+
+        <div class="branding d-flex align-items-center">
+
+            <div class="container position-relative d-flex align-items-center justify-content-between">
+                <a asp-area="Public" asp-controller="Home" asp-action="Index" class="logo d-flex align-items-center">
+                    <!-- Uncomment the line below if you also wish to use an image logo -->
+                    <!-- <img src="~/assets/img/logo.webp" alt=""> -->
+                    <h1 class="sitename">Clinic</h1>
+                </a>
+
+                <nav id="navmenu" class="navmenu">
+                    <ul>
+                        <li><a asp-area="Public" asp-controller="Home" asp-action="Index" class="@Active("Home", "Index")">Home</a></li>
+                        <li><a asp-area="Public" asp-controller="Home" asp-action="About" class="@Active("Home", "About")">About</a></li>
+                        <li><a asp-area="Public" asp-controller="Doctors" asp-action="Index" class="@Active("Doctors")">Doctors</a></li>
+                        <li><a asp-area="Public" asp-controller="Home" asp-action="Contact" class="@Active("Home", "Contact")">Contact</a></li>
+
+                        @if (isSignedIn)
+                        {
+                            <li><a asp-area="@dashboardArea" asp-controller="Dashboard" asp-action="Index">Dashboard</a></li>
+                            <li><a href="#" onclick="document.getElementById('logout-form').submit(); return false;">Logout</a></li>
+                        }
+                        else
+                        {
+                            <li><a asp-area="Public" asp-controller="Account" asp-action="Login" class="@Active("Account", "Login")">Login</a></li>
+                            <li><a asp-area="Public" asp-controller="Account" asp-action="Register" class="@Active("Account", "Register")">Register</a></li>
+                        }
+                    </ul>
+                    <i class="mobile-nav-toggle d-xl-none bi bi-list"></i>
+                </nav>
+
+            </div>
+
+        </div>
+
+    </header>
+
+    @if (isSignedIn)
+    {
+        @* Logout must be a POST (with antiforgery token, added automatically by the form tag helper) *@
+        <form id="logout-form" asp-area="Public" asp-controller="Account" asp-action="Logout" method="post" class="d-none"></form>
+    }
+
+    <main class="main">
+
+        @if (!hidePageTitle)
+        {
+            <!-- Page Title -->
+            <div class="page-title">
+                <div class="heading">
+                    <div class="container">
+                        <div class="row d-flex justify-content-center text-center">
+                            <div class="col-lg-8">
+                                <h1 class="heading-title">@pageTitle</h1>
+                                @if (!string.IsNullOrWhiteSpace(ViewData["Subtitle"]?.ToString()))
+                                {
+                                    <p class="mb-0">@ViewData["Subtitle"]</p>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <nav class="breadcrumbs">
+                    <div class="container">
+                        <ol>
+                            <li><a asp-area="Public" asp-controller="Home" asp-action="Index">Home</a></li>
+                            <li class="current">@pageTitle</li>
+                        </ol>
+                    </div>
+                </nav>
+            </div><!-- End Page Title -->
+        }
+
+        @RenderBody()
+
+    </main>
+
+    <footer id="footer" class="footer-16 footer position-relative">
+
+        <div class="container">
+
+            <div class="footer-main" data-aos="fade-up" data-aos-delay="100">
+                <div class="row align-items-start">
+
+                    <div class="col-lg-5">
+                        <div class="brand-section">
+                            <a asp-area="Public" asp-controller="Home" asp-action="Index" class="logo d-flex align-items-center mb-4">
+                                <span class="sitename">Clinic</span>
+                            </a>
+                            <p class="brand-description">
+                                Find the right doctor, pick a time that suits you, and book your
+                                appointment online.
+                            </p>
+
+                            <div class="contact-info mt-5">
+                                <div class="contact-item">
+                                    <i class="bi bi-geo-alt"></i>
+                                    <span>Your clinic address, City, Country</span>
+                                </div>
+                                <div class="contact-item">
+                                    <i class="bi bi-telephone"></i>
+                                    <span>+20 100 000 0000</span>
+                                </div>
+                                <div class="contact-item">
+                                    <i class="bi bi-envelope"></i>
+                                    <span>contact@example.com</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-7">
+                        <div class="footer-nav-wrapper">
+                            <div class="row">
+
+                                <div class="col-6 col-lg-4">
+                                    <div class="nav-column">
+                                        <h6>Clinic</h6>
+                                        <nav class="footer-nav">
+                                            <a asp-area="Public" asp-controller="Home" asp-action="Index">Home</a>
+                                            <a asp-area="Public" asp-controller="Home" asp-action="About">About</a>
+                                            <a asp-area="Public" asp-controller="Doctors" asp-action="Index">Doctors</a>
+                                            <a asp-area="Public" asp-controller="Home" asp-action="Contact">Contact</a>
+                                        </nav>
+                                    </div>
+                                </div>
+
+                                <div class="col-6 col-lg-4">
+                                    <div class="nav-column">
+                                        <h6>Patients</h6>
+                                        <nav class="footer-nav">
+                                            <a asp-area="Patient" asp-controller="Appointments" asp-action="Create">Book Appointment</a>
+                                            @if (!isSignedIn)
+                                            {
+                                                <a asp-area="Public" asp-controller="Account" asp-action="Login">Login</a>
+                                                <a asp-area="Public" asp-controller="Account" asp-action="Register">Register</a>
+                                            }
+                                        </nav>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+        <div class="footer-bottom">
+            <div class="container">
+                <div class="bottom-content" data-aos="fade-up" data-aos-delay="300">
+                    <div class="row align-items-center">
+
+                        <div class="col-lg-6">
+                            <div class="copyright">
+                                <p>© @DateTime.Now.Year <span class="sitename">Clinic</span>. All rights reserved.</p>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <div class="legal-links">
+                                <div class="credits">
+                                    <!-- Keep these links intact unless you've purchased the pro version. -->
+                                    <!-- Licensing information: https://bootstrapmade.com/license/ -->
+                                    Designed by <a href="https://bootstrapmade.com/">BootstrapMade</a>. Distributed by <a href="https://themewagon.com" target="_blank">ThemeWagon</a>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </footer>
+
+    <!-- Scroll Top -->
+    <a href="#!" id="scroll-top" class="scroll-top d-flex align-items-center justify-content-center">
+        <i class="bi bi-arrow-up-short"></i>
+    </a>
+
+    <!-- Preloader -->
+    <div id="preloader"></div>
+
+    <!-- Vendor JS Files -->
+    <script src="~/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/assets/vendor/aos/aos.js"></script>
+    <script src="~/assets/vendor/glightbox/js/glightbox.min.js"></script>
+    <script src="~/assets/vendor/purecounter/purecounter_vanilla.js"></script>
+    <script src="~/assets/vendor/swiper/swiper-bundle.min.js"></script>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/main.js"></script>
+
+    <!-- Main JS File -->
+    <script src="~/assets/js/main.js" asp-append-version="true"></script>
+
+    <partial name="_Notifications" />
+
+    @await RenderSectionAsync("Scripts", required: false)
+
+</body>
+
+</html>
