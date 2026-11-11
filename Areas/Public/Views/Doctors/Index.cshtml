@@ -99,7 +99,7 @@
                             </h4>
                             <!-- تعديل الحماية هنا: بنتأكد إن التخصص موجود برضو -->
                             <span class="specialty">@(d.Specialization?.Name ?? "General")</span>
-                            <a asp-area="Patient" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@d.Id" class="btn-appointment">Book Appointment</a>
+                            <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@d.Id" class="btn-appointment">Book Appointment</a>
                         </div>
                     </div>
                 </div><!-- End Doctor Card -->

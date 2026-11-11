@@ -1,0 +1,240 @@
+﻿@*
+    Areas/Patients/Views/Appointments/Create.cshtml
+    ------------------------------------------------------------------
+    The Booking Wizard - ONE page, no reloads:
+        Specialization -> Doctor (AJAX: GetDoctors) -> Date -> Available times (AJAX: GetAvailableSlots) -> Confirm
+    After a failed POST (or when arriving with ?doctorId=5) the script restores the selections from the model.
+*@
+@model BookAppointmentVM
+@using System.Globalization
+@using Clinic_Management_System.Services
+@{
+    ViewData["Title"] = "Book Appointment";
+
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var minDate = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var maxDate = today.AddDays(AppointmentRules.MaxDaysAhead).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    var initialTime = Model.Time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
+}
+
+<div class="row">
+
+    <div class="col-lg-8">
+        <form id="booking-form" asp-area="Patients" asp-controller="Appointments" asp-action="Create" method="post"
+              data-doctors-url="@Url.Action("GetDoctors", "Appointments", new { area = "Patients" })"
+              data-slots-url="@Url.Action("GetAvailableSlots", "Appointments", new { area = "Patients" })"
+              data-initial-doctor="@Model.DoctorId"
+              data-initial-time="@initialTime">
+
+            <div class="card card-primary card-outline mb-4">
+                <div class="card-header">
+                    <h3 class="card-title">Book an Appointment</h3>
+                </div>
+
+                <div class="card-body">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="SpecializationId" class="form-label">1. Specialization</label>
+                            <select asp-for="SpecializationId" asp-items="Model.Specializations" class="form-select">
+                                <option value="">Select a specialization</option>
+                            </select>
+                            <span asp-validation-for="SpecializationId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="DoctorId" class="form-label">2. Doctor</label>
+                            <select asp-for="DoctorId" class="form-select" disabled>
+                                <option value="">Select a doctor</option>
+                            </select>
+                            <span asp-validation-for="DoctorId" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Date" class="form-label">3. Date</label>
+                        <input asp-for="Date" type="date" class="form-control" min="@minDate" max="@maxDate" disabled />
+                        <span asp-validation-for="Date" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">4. Available times</label>
+                        <div id="slots-message" class="text-secondary">Choose a doctor and a date to see the available times.</div>
+                        <div id="slots" class="d-flex flex-wrap gap-2"></div>
+                        <span asp-validation-for="Time" class="text-danger small d-block"></span>
+                    </div>
+
+                    <div class="mb-0">
+                        <label asp-for="ReasonForVisit" class="form-label">Reason for visit <span class="text-secondary">(optional)</span></label>
+                        <textarea asp-for="ReasonForVisit" class="form-control" rows="3" maxlength="500" placeholder="Briefly describe your symptoms or the reason for your visit"></textarea>
+                        <span asp-validation-for="ReasonForVisit" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2-circle me-1"></i> Confirm Booking
+                    </button>
+                    <a asp-area="Patients" asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Live summary -->
+    <div class="col-lg-4">
+        <div class="card card-info card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Your Booking</h3>
+            </div>
+            <div class="card-body">
+                <div class="mb-2"><i class="bi bi-person-badge me-2"></i><span id="sum-doctor" class="text-secondary">No doctor selected</span></div>
+                <div class="mb-2"><i class="bi bi-calendar-event me-2"></i><span id="sum-date" class="text-secondary">No date selected</span></div>
+                <div><i class="bi bi-clock me-2"></i><span id="sum-time" class="text-secondary">No time selected</span></div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        (function () {
+            const form = document.getElementById('booking-form');
+            const spec = document.getElementById('SpecializationId');
+            const doctor = document.getElementById('DoctorId');
+            const date = document.getElementById('Date');
+            const slotsBox = document.getElementById('slots');
+            const slotsMsg = document.getElementById('slots-message');
+            const sumDoctor = document.getElementById('sum-doctor');
+            const sumDate = document.getElementById('sum-date');
+            const sumTime = document.getElementById('sum-time');
+
+            const DEFAULT_MSG = 'Choose a doctor and a date to see the available times.';
+            let doctorsRequest = 0;   // counters: ignore answers that arrive after a newer request
+            let slotsRequest = 0;
+
+            function setMessage(text) {
+                slotsMsg.textContent = text;
+                slotsMsg.classList.toggle('d-none', !text);
+            }
+
+            function setSummary(el, text, emptyText) {
+                el.textContent = text || emptyText;
+                el.classList.toggle('text-secondary', !text);
+                el.classList.toggle('fw-semibold', !!text);
+            }
+
+            function updateSummary() {
+                const doctorText = doctor.value ? doctor.options[doctor.selectedIndex].text : '';
+                setSummary(sumDoctor, doctorText, 'No doctor selected');
+
+                let dateText = '';
+                if (date.value) {
+                    dateText = new Date(date.value + 'T00:00:00').toLocaleDateString('en-GB',
+                        { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+                }
+                setSummary(sumDate, dateText, 'No date selected');
+
+                const checked = slotsBox.querySelector('input[name="Time"]:checked');
+                const timeText = checked ? slotsBox.querySelector('label[for="' + checked.id + '"]').textContent : '';
+                setSummary(sumTime, timeText, 'No time selected');
+            }
+
+            function clearSlots() {
+                slotsBox.replaceChildren();
+                updateSummary();
+            }
+
+            async function loadDoctors(selectedId) {
+                const request = ++doctorsRequest;
+                doctor.length = 1;               // keep only the placeholder option
+                doctor.disabled = true;
+                date.disabled = true;
+                clearSlots();
+                setMessage(DEFAULT_MSG);
+                if (!spec.value) return;
+
+                try {
+                    const res = await fetch(form.dataset.doctorsUrl + '?specializationId=' + encodeURIComponent(spec.value));
+                    if (!res.ok) throw new Error('Request failed');
+                    const doctors = await res.json();
+                    if (request !== doctorsRequest) return;
+
+                    doctors.forEach(function (d) { doctor.add(new Option(d.name, d.id)); });
+                    doctor.disabled = false;
+                    if (selectedId) doctor.value = selectedId;
+                    date.disabled = !doctor.value;
+                    if (doctors.length === 0) setMessage('There are no doctors in this specialization yet.');
+                } catch (e) {
+                    if (request === doctorsRequest) setMessage('Could not load the doctors. Please try again.');
+                }
+                updateSummary();
+            }
+
+            async function loadSlots(selectedTime) {
+                const request = ++slotsRequest;
+                clearSlots();
+                if (!doctor.value || !date.value) { setMessage(DEFAULT_MSG); return; }
+                setMessage('Loading available times...');
+
+                try {
+                    const res = await fetch(form.dataset.slotsUrl +
+                        '?doctorId=' + encodeURIComponent(doctor.value) +
+                        '&date=' + encodeURIComponent(date.value));
+                    if (!res.ok) throw new Error('Request failed');
+                    const slots = await res.json();
+                    if (request !== slotsRequest) return;
+
+                    if (slots.length === 0) {
+                        setMessage('No available times on this day. Please choose another date.');
+                        return;
+                    }
+
+                    setMessage('');
+                    slots.forEach(function (s, i) {
+                        const input = document.createElement('input');
+                        input.type = 'radio';
+                        input.className = 'btn-check';
+                        input.name = 'Time';
+                        input.id = 'slot-' + i;
+                        input.value = s.value;
+                        input.required = true;
+                        input.autocomplete = 'off';
+                        input.checked = (s.value === selectedTime);
+                        input.addEventListener('change', updateSummary);
+
+                        const label = document.createElement('label');
+                        label.className = 'btn btn-outline-primary';
+                        label.htmlFor = input.id;
+                        label.textContent = s.text;
+
+                        slotsBox.append(input, label);
+                    });
+                } catch (e) {
+                    if (request === slotsRequest) setMessage('Could not load the available times. Please try again.');
+                }
+                updateSummary();
+            }
+
+            spec.addEventListener('change', function () { loadDoctors(null); });
+            doctor.addEventListener('change', function () {
+                date.disabled = !doctor.value;
+                loadSlots(null);
+            });
+            date.addEventListener('change', function () { loadSlots(null); });
+
+            // Restore the state after a failed POST, or when we arrive with ?doctorId=5
+            (async function init() {
+                if (spec.value) {
+                    await loadDoctors(form.dataset.initialDoctor);
+                    if (doctor.value && date.value) await loadSlots(form.dataset.initialTime);
+                }
+            })();
+        })();
+    </script>
+}

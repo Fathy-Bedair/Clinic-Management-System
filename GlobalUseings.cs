@@ -7,5 +7,5 @@ global using System.ComponentModel.DataAnnotations;
 global using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 global using Clinic_Management_System.ViewModels;
 global using Clinic_Management_System.Utitlies;
-
+global using Microsoft.AspNetCore.Authorization;
 

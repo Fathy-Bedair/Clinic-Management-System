@@ -1,0 +1,146 @@
+﻿@*
+    Areas/Doctors/Views/Profile/Edit.cshtml
+    ------------------------------------------------------------------
+    Model: EditDoctorProfileVM. Email and Specialization are read-only (login name / assigned by the admin).
+    The form is multipart/form-data because of the picture. The price is a whole number of pounds (step 1), which also
+    avoids decimal-separator problems with the server's culture.
+*@
+@model EditDoctorProfileVM
+@{
+    ViewData["Title"] = "My Profile";
+
+    var hasPicture = !string.IsNullOrWhiteSpace(Model.CurrentPicture);
+}
+
+<div class="row">
+
+    <div class="col-lg-8">
+        <form asp-area="Doctors" asp-controller="Profile" asp-action="Edit" method="post" enctype="multipart/form-data">
+            <div class="card card-primary card-outline mb-4">
+                <div class="card-header">
+                    <h3 class="card-title">Professional Profile</h3>
+                </div>
+
+                <div class="card-body">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <!-- Picture -->
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        <div>
+                            <img id="picture-preview" src="@Model.CurrentPicture" alt="Profile picture"
+                                 class="rounded-circle border @(hasPicture ? "" : "d-none")"
+                                 style="width: 96px; height: 96px; object-fit: cover;" />
+                            <div id="picture-placeholder"
+                                 class="rounded-circle border bg-body-secondary d-flex align-items-center justify-content-center @(hasPicture ? "d-none" : "")"
+                                 style="width: 96px; height: 96px;">
+                                <i class="bi bi-person-fill fs-1 text-secondary"></i>
+                            </div>
+                        </div>
+
+                        <div class="flex-grow-1">
+                            <label for="NewPicture" class="form-label">Profile picture</label>
+                            <input type="file" id="NewPicture" name="NewPicture" class="form-control" accept=".jpg,.jpeg,.png" />
+                            <div class="form-text">JPG or PNG, up to 2 MB. It is shown to patients on your public page.</div>
+                            <span asp-validation-for="NewPicture" class="text-danger small d-block"></span>
+
+                            @if (hasPicture)
+                            {
+                                <div class="form-check mt-2">
+                                    <input asp-for="RemovePicture" class="form-check-input" />
+                                    <label asp-for="RemovePicture" class="form-check-label">Remove my current picture</label>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" autocomplete="name" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input class="form-control" value="@Model.Email" readonly disabled />
+                            <div class="form-text">Your email is your login name and can't be changed here.</div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Specialization" class="form-label"></label>
+                            <input class="form-control" value="@Model.Specialization" readonly disabled />
+                            <div class="form-text">Assigned by the clinic administrator.</div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" type="tel" class="form-control" autocomplete="tel" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="YearsOfExperience" class="form-label"></label>
+                            <input asp-for="YearsOfExperience" type="number" min="0" max="60" step="1" class="form-control" />
+                            <span asp-validation-for="YearsOfExperience" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Price" class="form-label"></label>
+                            <div class="input-group">
+                                <input asp-for="Price" type="number" min="0" step="1" class="form-control" />
+                                <span class="input-group-text">EGP</span>
+                            </div>
+                            <span asp-validation-for="Price" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 mb-0">
+                            <label asp-for="Bio" class="form-label"></label>
+                            <textarea asp-for="Bio" class="form-control" rows="5" maxlength="1000"
+                                      placeholder="Tell patients about your experience and the conditions you treat"></textarea>
+                            <span asp-validation-for="Bio" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2 me-1"></i> Save Changes
+                    </button>
+                    <a asp-area="Doctors" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card card-warning card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Security</h3>
+            </div>
+            <div class="card-body">
+                <p class="text-secondary">Want to use a new password?</p>
+                <a asp-area="Doctors" asp-controller="Profile" asp-action="ChangePassword" class="btn btn-outline-warning">
+                    <i class="bi bi-key me-1"></i> Change Password
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // Show the chosen picture right away (nothing is uploaded until you press Save Changes)
+        document.getElementById('NewPicture').addEventListener('change', function () {
+            const file = this.files[0];
+            if (!file) return;
+
+            const preview = document.getElementById('picture-preview');
+            preview.src = URL.createObjectURL(file);
+            preview.classList.remove('d-none');
+            document.getElementById('picture-placeholder').classList.add('d-none');
+        });
+    </script>
+}

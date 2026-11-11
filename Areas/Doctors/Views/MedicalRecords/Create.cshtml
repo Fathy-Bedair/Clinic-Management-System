@@ -1,0 +1,18 @@
+﻿@*
+    Areas/Doctors/Views/MedicalRecords/Create.cshtml
+    Reached from Appointments > Details / Index ("Write record"). Saving also marks the appointment Completed.
+*@
+@model MedicalRecordFormVM
+@{
+    ViewData["Title"] = "Write Medical Record";
+}
+
+<div class="row">
+    <div class="col-lg-9">
+        <partial name="_RecordForm" model="Model" />
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

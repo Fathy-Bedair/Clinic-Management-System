@@ -36,8 +36,8 @@
     // Auth-aware navigation: signed-in users get a link to the dashboard of their own area
     var isSignedIn = User.Identity?.IsAuthenticated == true;
     var dashboardArea = User.IsInRole("Admin") ? "Admin"
-                      : User.IsInRole("Doctor") ? "Doctor"
-                      : "Patient";
+                      : User.IsInRole("Doctor") ? "Doctors"
+                      : "Patients";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -216,7 +216,7 @@
                                     <div class="nav-column">
                                         <h6>Patients</h6>
                                         <nav class="footer-nav">
-                                            <a asp-area="Patient" asp-controller="Appointments" asp-action="Create">Book Appointment</a>
+                                            <a asp-area="Patients" asp-controller="Appointments" asp-action="Create">Book Appointment</a>
                                             @if (!isSignedIn)
                                             {
                                                 <a asp-area="Public" asp-controller="Account" asp-action="Login">Login</a>
@@ -277,12 +277,11 @@
     <script src="~/assets/vendor/glightbox/js/glightbox.min.js"></script>
     <script src="~/assets/vendor/purecounter/purecounter_vanilla.js"></script>
     <script src="~/assets/vendor/swiper/swiper-bundle.min.js"></script>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/js/main.js"></script>
 
     <!-- Main JS File -->
     <script src="~/assets/js/main.js" asp-append-version="true"></script>
 
+    <!-- TempData toasts (success-notification / error-notification) -->
     <partial name="_Notifications" />
 
     @await RenderSectionAsync("Scripts", required: false)

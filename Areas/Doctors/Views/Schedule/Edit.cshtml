@@ -1,0 +1,17 @@
+﻿@*
+    Areas/Doctors/Views/Schedule/Edit.cshtml
+*@
+@model ScheduleFormVM
+@{
+    ViewData["Title"] = "Edit Working Hours";
+}
+
+<div class="row">
+    <div class="col-lg-7">
+        <partial name="_ScheduleForm" model="Model" />
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

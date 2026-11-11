@@ -1,0 +1,107 @@
+﻿@*
+    Areas/Patients/Views/Profile/Edit.cshtml
+    ------------------------------------------------------------------
+    Model: EditPatientProfileVM. Email is read-only. Gender / BloodType options are generated from the enum types of the
+    properties, so no enum name is hard-coded here.
+*@
+@model EditPatientProfileVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "My Profile";
+
+    var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    IEnumerable<SelectListItem> EnumItems(string property) =>
+        Html.GetEnumSelectList(ViewData.ModelMetadata.Properties.First(p => p.Name == property).ModelType);
+}
+
+<div class="row">
+
+    <div class="col-lg-8">
+        <form asp-area="Patients" asp-controller="Profile" asp-action="Edit" method="post">
+            <div class="card card-primary card-outline mb-4">
+                <div class="card-header">
+                    <h3 class="card-title">Personal Information</h3>
+                </div>
+
+                <div class="card-body">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" autocomplete="name" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input class="form-control" value="@Model.Email" readonly disabled />
+                            <div class="form-text">Your email is your login name and can't be changed here.</div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" type="tel" class="form-control" autocomplete="tel" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="DateOfBirth" class="form-label"></label>
+                            <input asp-for="DateOfBirth" type="date" class="form-control" max="@today" />
+                            <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Gender" class="form-label"></label>
+                            <select asp-for="Gender" asp-items="EnumItems(nameof(EditPatientProfileVM.Gender))" class="form-select"></select>
+                            <span asp-validation-for="Gender" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 mb-4">
+                            <label asp-for="BloodType" class="form-label fw-semibold text-secondary">Blood Type <span class="text-danger">*</span></label>
+                            <select asp-for="BloodType" class="form-select">
+                                <option value="">-- Select Blood Type --</option>
+                                <option value="A+">A+</option>
+                                <option value="A-">A-</option>
+                                <option value="B+">B+</option>
+                                <option value="B-">B-</option>
+                                <option value="AB+">AB+</option>
+                                <option value="AB-">AB-</option>
+                                <option value="O+">O+</option>
+                                <option value="O-">O-</option>
+                            </select>
+                            <span asp-validation-for="BloodType" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2 me-1"></i> Save Changes
+                    </button>
+                    <a asp-area="Patients" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card card-warning card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Security</h3>
+            </div>
+            <div class="card-body">
+                <p class="text-secondary">Want to use a new password?</p>
+                <a asp-area="Patients" asp-controller="Profile" asp-action="ChangePassword" class="btn btn-outline-warning">
+                    <i class="bi bi-key me-1"></i> Change Password
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -138,8 +138,8 @@ namespace Clinic_Management_System.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("AppointmentDate")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("AppointmentDate")
+                        .HasColumnType("date");
 
                     b.Property<TimeOnly>("AppointmentTime")
                         .HasColumnType("time");
@@ -161,7 +161,8 @@ namespace Clinic_Management_System.Migrations
                     b.HasIndex("PatientId");
 
                     b.HasIndex("DoctorId", "AppointmentDate", "AppointmentTime")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Status] <> 2");
 
                     b.ToTable("Appointments");
                 });
@@ -203,6 +204,9 @@ namespace Clinic_Management_System.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Bio")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("ConsultationFee")
                         .HasColumnType("decimal(18,2)");
@@ -307,11 +311,10 @@ namespace Clinic_Management_System.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("BloodType")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTime>("DateOfBirth")
-                        .HasColumnType("datetime2");
+                    b.Property<DateOnly>("DateOfBirth")
+                        .HasColumnType("date");
 
                     b.Property<int>("Gender")
                         .HasColumnType("int");

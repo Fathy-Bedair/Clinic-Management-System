@@ -1,0 +1,62 @@
+﻿@*
+    Areas/Patient/Views/Shared/_Sidebar.cshtml
+    ------------------------------------------------------------------
+    The Patient menu, rendered by _DashboardLayout.
+    The Doctor and Admin areas get their own _Sidebar.cshtml in Areas/<Area>/Views/Shared/.
+*@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    // "active" when the current page is this controller (and one of the given actions, if any)
+    string Active(string c, params string[] actions) =>
+        string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
+        (actions.Length == 0 || actions.Contains(action, StringComparer.OrdinalIgnoreCase))
+            ? "active" : "";
+}
+<ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" data-accordion="false" id="navigation">
+
+    <li class="nav-item">
+        <a asp-area="Patients" asp-controller="Dashboard" asp-action="Index" class="nav-link @Active("Dashboard")">
+            <i class="nav-icon bi bi-speedometer2"></i>
+            <p>Dashboard</p>
+        </a>
+    </li>
+
+    <li class="nav-header">APPOINTMENTS</li>
+    <li class="nav-item">
+        <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" class="nav-link @Active("Appointments", "Create")">
+            <i class="nav-icon bi bi-calendar-plus"></i>
+            <p>Book Appointment</p>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-area="Patients" asp-controller="Appointments" asp-action="Index" class="nav-link @Active("Appointments", "Index", "Details")">
+            <i class="nav-icon bi bi-calendar-check"></i>
+            <p>My Appointments</p>
+        </a>
+    </li>
+
+    <li class="nav-header">HEALTH</li>
+    <li class="nav-item">
+        <a asp-area="Patients" asp-controller="MedicalRecords" asp-action="Index" class="nav-link @Active("MedicalRecords")">
+            <i class="nav-icon bi bi-file-earmark-medical"></i>
+            <p>Medical Records</p>
+        </a>
+    </li>
+
+    <li class="nav-header">ACCOUNT</li>
+    <li class="nav-item">
+        <a asp-area="Patients" asp-controller="Profile" asp-action="Edit" class="nav-link @Active("Profile", "Edit")">
+            <i class="nav-icon bi bi-person-circle"></i>
+            <p>My Profile</p>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-area="Patients" asp-controller="Profile" asp-action="ChangePassword" class="nav-link @Active("Profile", "ChangePassword")">
+            <i class="nav-icon bi bi-key"></i>
+            <p>Change Password</p>
+        </a>
+    </li>
+
+</ul>

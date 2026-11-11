@@ -92,7 +92,7 @@
                     <div class="doctor-content">
                         <h4>@Model.User.Name</h4>
                         <span class="specialty">@Model.Specialization.Name</span>
-                        <a asp-area="Patient" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@Model.Id" class="btn-appointment">Book Appointment</a>
+                        <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@Model.Id" class="btn-appointment">Book Appointment</a>
                     </div>
                 </div>
             </div>

@@ -1,0 +1,18 @@
+﻿@*
+    Areas/Patients/Views/Shared/_StatusBadge.cshtml
+    Usage:  <partial name="_StatusBadge" model="item.Status" />      (the model is the Status name as text)
+*@
+@model string
+@{
+    var css = Model switch
+    {
+        "Pending" => "text-bg-warning",
+        "Confirmed" => "text-bg-primary",
+        "Completed" => "text-bg-success",
+        "Cancelled" => "text-bg-danger",
+        "NoShow" => "text-bg-secondary",
+        _ => "text-bg-light"
+    };
+    var text = Model == "NoShow" ? "No Show" : Model;
+}
+<span class="badge @css">@text</span>

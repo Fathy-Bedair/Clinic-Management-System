@@ -7,6 +7,7 @@ namespace Clinic_Management_System.Models
         public int Id { get; set; }
         public string UserId { get; set; } = string.Empty;
         public int SpecializationId { get; set; }
+        public string? Bio { get; set; }
         public decimal ConsultationFee { get; set; }
         public int YearsOfExperience { get; set; }
 

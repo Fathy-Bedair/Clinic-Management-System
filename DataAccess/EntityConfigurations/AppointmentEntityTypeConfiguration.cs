@@ -24,7 +24,8 @@ namespace Clinic_Management_System.DataAccess.EntityConfigurations
                 .HasForeignKey(a => a.DoctorId)
                 .OnDelete(DeleteBehavior.Restrict);
             builder.HasIndex(a => new { a.DoctorId, a.AppointmentDate, a.AppointmentTime })
-                .IsUnique();
+                .IsUnique()
+                .HasFilter("[Status] <> 2");
         }
     }
 }

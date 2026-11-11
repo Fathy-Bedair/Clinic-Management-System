@@ -18,4 +18,9 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="App_Data\MedicalFiles\" />
+    <Folder Include="wwwroot\images\profiles\" />
+  </ItemGroup>
+
 </Project>

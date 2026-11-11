@@ -1,0 +1,97 @@
+﻿@*
+    Areas/Doctors/Views/Patients/Index.cshtml
+    ------------------------------------------------------------------
+    "My Patients": only patients who have (non-cancelled) appointments with this doctor. Search by name + pagination.
+*@
+@model DoctorPatientsIndexVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "My Patients";
+}
+
+<div class="card card-primary card-outline mb-4">
+
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title">Patients <span class="badge text-bg-secondary ms-1">@Model.TotalCount</span></h3>
+
+        <form asp-area="Doctors" asp-controller="Patients" asp-action="Index" method="get" class="d-flex gap-2">
+            <input name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Search by name" style="min-width: 220px;" />
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i></button>
+            @if (!string.IsNullOrEmpty(Model.Search))
+            {
+                <a asp-area="Doctors" asp-controller="Patients" asp-action="Index" class="btn btn-outline-secondary btn-sm">Clear</a>
+            }
+        </form>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card-body text-center text-secondary py-5">
+            <i class="bi bi-people fs-1 d-block mb-2"></i>
+            <p class="mb-0">
+                @(string.IsNullOrEmpty(Model.Search)
+                    ? "You don't have any patients yet. They appear here once they book an appointment with you."
+                    : "No patients match your search.")
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Patient</th>
+                            <th>Age / Gender</th>
+                            <th>Phone</th>
+                            <th class="text-center">Appointments</th>
+                            <th>Last visit</th>
+                            <th>Next appointment</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Items)
+                        {
+                            <tr>
+                                <td class="fw-semibold">
+                                    <a asp-area="Doctors" asp-controller="Patients" asp-action="Details" asp-route-id="@p.PatientId" class="text-reset text-decoration-none">@p.Name</a>
+                                </td>
+                                <td>@p.Age <span class="text-secondary">&middot; @p.Gender</span></td>
+                                <td>@(string.IsNullOrWhiteSpace(p.Phone) ? "—" : p.Phone)</td>
+                                <td class="text-center"><span class="badge text-bg-secondary">@p.AppointmentsCount</span></td>
+                                <td class="text-nowrap">@(p.LastVisit?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "—")</td>
+                                <td class="text-nowrap">@(p.NextAppointment?.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
+                                <td class="text-end">
+                                    <a asp-area="Doctors" asp-controller="Patients" asp-action="Details" asp-route-id="@p.PatientId" class="btn btn-outline-primary btn-sm">View</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer clearfix">
+            <ul class="pagination pagination-sm m-0 float-end">
+                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                    <a class="page-link" asp-area="Doctors" asp-controller="Patients" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">&laquo;</a>
+                </li>
+                @for (var i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-area="Doctors" asp-controller="Patients" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@i">@i</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-area="Doctors" asp-controller="Patients" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">&raquo;</a>
+                </li>
+            </ul>
+        </div>
+    }
+
+</div>

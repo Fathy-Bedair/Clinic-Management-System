@@ -1,4 +1,5 @@
-﻿using Clinic_Management_System.Utitlies;
+﻿using Clinic_Management_System.Services;
+using Clinic_Management_System.Utitlies;
 using Clinic_Management_System.Utitlies.DbInitializer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
@@ -20,7 +21,16 @@ namespace Clinic_Management_System
             services.AddScoped<IRepository<Doctor>, Repository<Doctor>>();
             services.AddScoped<IRepository<Appointment>, Repository<Appointment>>();
             services.AddScoped<IRepository<Patient>, Repository<Patient>>();
+            services.AddScoped<IRepository<Appointment>, Repository<Appointment>>();
+            services.AddScoped<IRepository<MedicalRecord>, Repository<MedicalRecord>>();
+            services.AddScoped<IRepository<Attachment>, Repository<Attachment>>();
             services.AddScoped<IRepository<ApplicationUserOTP>, Repository<ApplicationUserOTP>>();
+            services.AddScoped<IRepository<DoctorSchedule>, Repository<DoctorSchedule>>();
+            services.AddScoped<IAppointmentService, AppointmentService>();
+            services.AddScoped<IScheduleService, ScheduleService>();
+            services.AddScoped<IMedicalFileStorage, MedicalFileStorage>();
+            services.AddScoped<IProfileImageStorage, ProfileImageStorage>();
+
 
             services.AddTransient<IEmailSender, EmailSender>();
 

@@ -1,0 +1,139 @@
+﻿@*
+    Areas/Doctors/Views/Patients/Details.cshtml
+    ------------------------------------------------------------------
+    One patient's history WITH THIS DOCTOR: basic data, the records he wrote, and his appointments with the patient.
+    Records written by other doctors never reach this page (the filter is in the controller's SQL).
+*@
+@model DoctorPatientDetailsVM
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="row">
+
+    <!-- Patient -->
+    <div class="col-lg-4">
+        <div class="card card-info card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Patient</h3>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Name</dt>
+                    <dd class="col-sm-7">@Model.Name</dd>
+
+                    <dt class="col-sm-5">Age</dt>
+                    <dd class="col-sm-7">@Model.Age</dd>
+
+                    <dt class="col-sm-5">Gender</dt>
+                    <dd class="col-sm-7">@Model.Gender</dd>
+
+                    <dt class="col-sm-5">Blood type</dt>
+                    <dd class="col-sm-7">@Model.BloodType</dd>
+
+                    <dt class="col-sm-5">Phone</dt>
+                    <dd class="col-sm-7 mb-0">@(string.IsNullOrWhiteSpace(Model.Phone) ? "—" : Model.Phone)</dd>
+                </dl>
+            </div>
+            <div class="card-footer">
+                <a asp-area="Doctors" asp-controller="Patients" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i> Back to patients
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+
+        <!-- Records written by this doctor -->
+        <div class="card card-primary card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">My Medical Records</h3>
+            </div>
+
+            @if (Model.Records.Count == 0)
+            {
+                <div class="card-body text-center text-secondary py-4">
+                    <i class="bi bi-file-earmark-medical fs-1 d-block mb-2"></i>
+                    <p class="mb-0">You haven't written a medical record for this patient yet.</p>
+                </div>
+            }
+            else
+            {
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Diagnosis</th>
+                                    <th class="text-center">Medicines</th>
+                                    <th class="text-center">Files</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in Model.Records)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@(r.StartsAt?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "—")</td>
+                                        <td>@r.DiagnosisPreview</td>
+                                        <td class="text-center"><span class="badge text-bg-info">@r.PrescriptionsCount</span></td>
+                                        <td class="text-center"><span class="badge text-bg-secondary">@r.AttachmentsCount</span></td>
+                                        <td class="text-end">
+                                            <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@r.Id" class="btn btn-outline-primary btn-sm">View</a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
+            <div class="card-footer text-secondary small">
+                <i class="bi bi-lock me-1"></i> You only see the records you wrote yourself.
+            </div>
+        </div>
+
+        <!-- Appointments with this doctor -->
+        <div class="card card-success card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Appointments With Me</h3>
+            </div>
+
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in Model.Appointments)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@a.StartsAt.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-nowrap">@a.StartsAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-secondary">@(string.IsNullOrWhiteSpace(a.ReasonForVisit) ? "—" : a.ReasonForVisit)</td>
+                                    <td><partial name="_StatusBadge" model="a.Status" /></td>
+                                    <td class="text-end">
+                                        <a asp-area="Doctors" asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id" class="btn btn-outline-secondary btn-sm">Details</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>

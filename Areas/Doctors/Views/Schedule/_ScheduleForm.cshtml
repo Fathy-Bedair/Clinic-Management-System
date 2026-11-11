@@ -1,0 +1,109 @@
+﻿@*
+    Areas/Doctors/Views/Schedule/_ScheduleForm.cshtml
+    ------------------------------------------------------------------
+    The form shared by Create and Edit. Id = 0 means "new period".
+    The little script at the bottom only previews the slot count; the real validation is on the server.
+*@
+@model ScheduleFormVM
+@{
+    var isNew = Model.Id == 0;
+
+    // Common slot lengths (plus the current value, in case the row was saved with something else)
+    var slotLengths = new[] { 10, 15, 20, 30, 45, 60 }.Union(new[] { Model.SlotDurationMinutes }).OrderBy(x => x).ToList();
+}
+
+<form asp-area="Doctors" asp-controller="Schedule" asp-action="@(isNew ? "Create" : "Edit")" method="post">
+    <input asp-for="Id" type="hidden" />
+
+    <div class="card card-primary card-outline mb-4">
+        <div class="card-header">
+            <h3 class="card-title">@(isNew ? "Add Working Hours" : "Edit Working Hours")</h3>
+        </div>
+
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Day" class="form-label">Day</label>
+                    <select asp-for="Day" asp-items="Html.GetEnumSelectList<Clinic_Management_System.Models.DayOfWeek>()" class="form-select">
+                        <option value="">Select a day</option>
+                    </select>
+                    <span asp-validation-for="Day" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="SlotDurationMinutes" class="form-label"></label>
+                    <select asp-for="SlotDurationMinutes" class="form-select">
+                        @foreach (var minutes in slotLengths)
+                        {
+                            <option value="@minutes" selected="@(minutes == Model.SlotDurationMinutes)">@minutes minutes</option>
+                        }
+                    </select>
+                    <span asp-validation-for="SlotDurationMinutes" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="StartTime" class="form-label"></label>
+                    <input asp-for="StartTime" asp-format="{0:HH:mm}" type="time" class="form-control" />
+                    <span asp-validation-for="StartTime" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="EndTime" class="form-label"></label>
+                    <input asp-for="EndTime" asp-format="{0:HH:mm}" type="time" class="form-control" />
+                    <span asp-validation-for="EndTime" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div id="slots-preview" class="form-text"></div>
+        </div>
+
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check2 me-1"></i> @(isNew ? "Add" : "Save Changes")
+            </button>
+            <a asp-area="Doctors" asp-controller="Schedule" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+        </div>
+    </div>
+</form>
+
+<script>
+    (function() {
+        const start = document.getElementById('StartTime');
+        const end = document.getElementById('EndTime');
+        const slot = document.getElementById('SlotDurationMinutes');
+        const out = document.getElementById('slots-preview');
+
+        function toMinutes(value) {
+            if (!value) return null;
+            const parts = value.split(':');
+            return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        }
+
+        function update() {
+            const s = toMinutes(start.value);
+            const e = toMinutes(end.value);
+            const len = parseInt(slot.value, 10);
+
+            out.className = 'form-text';
+            out.textContent = '';
+            if (s === null || e === null || !len) return;
+
+            const total = e - s;
+            if (total <= 0) {
+                out.textContent = 'End time must be after the start time.';
+                out.classList.add('text-danger');
+            } else if (len > total || total % len !== 0) {
+                out.textContent = 'This period is ' + total + ' minutes, which does not divide evenly into ' + len + '-minute slots.';
+                out.classList.add('text-danger');
+            } else {
+                out.textContent = 'This gives ' + (total / len) + ' appointment slots.';
+                out.classList.add('text-success');
+            }
+        }
+
+        [start, end, slot].forEach(function(el) { el.addEventListener('input', update); });
+        update();
+    })();
+</script>

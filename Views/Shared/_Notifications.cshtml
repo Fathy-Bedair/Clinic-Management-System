@@ -1,5 +1,5 @@
 ﻿@*
-    Areas/Public/Views/Shared/_Notifications.cshtml
+    Views/Shared/_Notifications.cshtml  (shared by every area)
     Shows TempData["success-notification"] / TempData["error-notification"] as Bootstrap toasts (top-right, under the fixed header).
     Rendered once from _Layout, after the Bootstrap script. Later you can replace this single file with toastr.
 *@
@@ -9,7 +9,7 @@
 }
 @if (!string.IsNullOrEmpty(success) || !string.IsNullOrEmpty(error))
 {
-    <div class="toast-container position-fixed top-0 end-0 p-3" style="margin-top: 110px; z-index: 2000;">
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="margin-top: var(--toast-offset, 110px); z-index: 2000;">
         @if (!string.IsNullOrEmpty(success))
         {
             <div class="toast align-items-center bg-success text-white border-0" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="6000">

@@ -1,0 +1,78 @@
+﻿@*
+    Areas/Doctors/Views/Schedule/Index.cshtml
+    ------------------------------------------------------------------
+    The doctor's weekly working hours: one row per day (your week order), each day can have several periods.
+*@
+@model ScheduleIndexVM
+@{
+    ViewData["Title"] = "Working Hours";
+}
+
+@if (!Model.HasAnyPeriod)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        You haven't set your working hours yet. <strong>Patients can't book appointments with you until you add at least one period.</strong>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle me-1"></i>
+        Patients can only book inside these hours. A period that has upcoming appointments can't be changed or deleted until they are cancelled or completed.
+    </div>
+}
+
+<div class="card card-primary card-outline mb-4">
+
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title">Weekly Schedule</h3>
+        <a asp-area="Doctors" asp-controller="Schedule" asp-action="Create" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i> Add Working Hours
+        </a>
+    </div>
+
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <tbody>
+                    @foreach (var day in Model.Days)
+                    {
+                        <tr>
+                            <th class="ps-3" style="width: 140px;">@day.Day</th>
+                            <td>
+                                @if (day.Periods.Count == 0)
+                                {
+                                    <span class="text-secondary">Day off</span>
+                                }
+                                else
+                                {
+                                    @foreach (var p in day.Periods)
+                                    {
+                                        <div class="d-flex flex-wrap align-items-center gap-2 py-1">
+                                            <span class="badge text-bg-primary fw-normal fs-6">@p.TimeRange</span>
+                                            <span class="text-secondary">@p.SlotDurationMinutes-min slots &middot; @p.SlotsCount @(p.SlotsCount == 1 ? "slot" : "slots")</span>
+
+                                            <a asp-area="Doctors" asp-controller="Schedule" asp-action="Edit" asp-route-id="@p.Id"
+                                               class="btn btn-outline-secondary btn-sm" title="Edit"><i class="bi bi-pencil"></i></a>
+
+                                            <form asp-area="Doctors" asp-controller="Schedule" asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Delete these working hours?');">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        </div>
+                                    }
+                                }
+                            </td>
+                            <td class="text-end pe-3" style="width: 110px;">
+                                <a asp-area="Doctors" asp-controller="Schedule" asp-action="Create" asp-route-day="@day.Day"
+                                   class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg"></i> Add</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>

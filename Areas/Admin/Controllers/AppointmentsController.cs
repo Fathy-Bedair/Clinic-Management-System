@@ -12,7 +12,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
             _appointmentRepository = appointmentRepository;
         }
 
-        public async Task<IActionResult> Index(DateTime? searchDate, Status? searchStatus, CancellationToken cancellationToken)
+        public async Task<IActionResult> Index(DateOnly? searchDate, Status? searchStatus, CancellationToken cancellationToken)
         {
             var appointments = await _appointmentRepository.GetAsync(tracked: false, include: a => a.Include(a => a.Patient).Include(a => a.Doctor).AsQueryable(), cancellationToken: cancellationToken);
 

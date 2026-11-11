@@ -1,0 +1,139 @@
+﻿@*
+    Areas/Doctors/Views/Dashboard/Index.cshtml
+    ------------------------------------------------------------------
+    Doctor dashboard: 4 info boxes + today's agenda with quick actions (Confirm / Write record / Details).
+    The page heading comes from _DashboardLayout (ViewData["Title"]).
+*@
+@model DoctorDashboardVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "Dashboard";
+
+    // After Confirm the doctor comes back to this page
+    var currentUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var next = Model.NextAppointment;
+}
+
+@if (!Model.HasWorkingHours)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        You haven't set your working hours yet, so <strong>patients can't book appointments with you</strong>.
+        <a asp-area="Doctors" asp-controller="Schedule" asp-action="Index" class="alert-link">Set your working hours</a>
+    </div>
+}
+
+<!-- Info boxes -->
+<div class="row">
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-primary shadow-sm"><i class="bi bi-calendar-day"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Today's Appointments</span>
+                <span class="info-box-number">@Model.TodayCount</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-info shadow-sm"><i class="bi bi-person-check"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Next Patient</span>
+                @if (next is not null)
+                {
+                    <span class="info-box-number">
+                        <a asp-area="Doctors" asp-controller="Appointments" asp-action="Details" asp-route-id="@next.Id" class="text-reset text-decoration-none">@next.PatientName</a>
+                    </span>
+                    <span class="progress-description">@next.StartsAt.ToString("ddd, dd MMM 'at' hh:mm tt", CultureInfo.InvariantCulture)</span>
+                }
+                else
+                {
+                    <span class="info-box-number">&mdash;</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-success shadow-sm"><i class="bi bi-calendar-week"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">This Week</span>
+                <span class="info-box-number">@Model.WeekCount</span>
+                <span class="progress-description">@Model.WeekLabel</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-warning shadow-sm"><i class="bi bi-people"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Total Patients</span>
+                <span class="info-box-number">@Model.TotalPatients</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Today's agenda -->
+<div class="card card-primary card-outline mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title">Today &middot; @DateTime.Now.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)</h3>
+        <a asp-area="Doctors" asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary btn-sm">All appointments</a>
+    </div>
+
+    @if (Model.TodayAppointments.Count == 0)
+    {
+        <div class="card-body text-center text-secondary py-5">
+            <i class="bi bi-calendar-check fs-1 d-block mb-2"></i>
+            <p class="mb-0">No appointments today.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Patient</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.TodayAppointments)
+                        {
+                            <tr>
+                                <td class="text-nowrap fw-semibold">@a.StartsAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)</td>
+                                <td>@a.PatientName</td>
+                                <td class="text-secondary">@(string.IsNullOrWhiteSpace(a.ReasonForVisit) ? "—" : a.ReasonForVisit)</td>
+                                <td><partial name="_StatusBadge" model="a.Status" /></td>
+                                <td class="text-end text-nowrap">
+                                    @if (a.CanConfirm)
+                                    {
+                                        <form asp-area="Doctors" asp-controller="Appointments" asp-action="Confirm" asp-route-id="@a.Id" method="post" class="d-inline">
+                                            <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                            <button type="submit" class="btn btn-success btn-sm">Confirm</button>
+                                        </form>
+                                    }
+                                    @if (a.CanWriteRecord)
+                                    {
+                                        <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Create" asp-route-appointmentId="@a.Id"
+                                           class="btn btn-primary btn-sm">Start visit</a>
+                                    }
+                                    <a asp-area="Doctors" asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id"
+                                       class="btn btn-outline-secondary btn-sm">Details</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>

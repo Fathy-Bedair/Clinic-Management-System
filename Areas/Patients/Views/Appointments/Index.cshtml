@@ -1,0 +1,117 @@
+﻿@*
+    Areas/Patients/Views/Appointments/Index.cshtml
+    ------------------------------------------------------------------
+    My appointments: tabs (Upcoming / Past / Cancelled with counts), table, pagination, cancel button.
+*@
+@model AppointmentsIndexVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "My Appointments";
+
+    string TabClass(string filter) => Model.Filter == filter ? "active" : "";
+
+    var emptyText = Model.Filter switch
+    {
+        "past" => "You have no past appointments.",
+        "cancelled" => "You have no cancelled appointments.",
+        _ => "You have no upcoming appointments."
+    };
+}
+
+<div class="card card-primary card-outline mb-4">
+
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <ul class="nav nav-pills">
+            <li class="nav-item">
+                <a class="nav-link @TabClass("upcoming")" asp-area="Patients" asp-controller="Appointments" asp-action="Index" asp-route-filter="upcoming">
+                    Upcoming <span class="badge text-bg-secondary ms-1">@Model.UpcomingCount</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @TabClass("past")" asp-area="Patients" asp-controller="Appointments" asp-action="Index" asp-route-filter="past">
+                    Past <span class="badge text-bg-secondary ms-1">@Model.PastCount</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @TabClass("cancelled")" asp-area="Patients" asp-controller="Appointments" asp-action="Index" asp-route-filter="cancelled">
+                    Cancelled <span class="badge text-bg-secondary ms-1">@Model.CancelledCount</span>
+                </a>
+            </li>
+        </ul>
+
+        <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" class="btn btn-primary btn-sm">
+            <i class="bi bi-calendar-plus me-1"></i> Book New Appointment
+        </a>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card-body text-center text-secondary py-5">
+            <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+            <p class="mb-0">@emptyText</p>
+        </div>
+    }
+    else
+    {
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Doctor</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.Items)
+                        {
+                            <tr>
+                                <td>@a.StartsAt.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture)</td>
+                                <td>@a.StartsAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)</td>
+                                <td>
+                                    @a.DoctorName
+                                    <div class="text-secondary fs-7">@a.SpecializationName</div>
+                                </td>
+                                <td><partial name="_StatusBadge" model="a.Status" /></td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-area="Patients" asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id" class="btn btn-outline-secondary btn-sm">Details</a>
+                                    @if (a.CanCancel)
+                                    {
+                                        <form asp-area="Patients" asp-controller="Appointments" asp-action="Cancel" asp-route-id="@a.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Cancel this appointment?');">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer clearfix">
+            <ul class="pagination pagination-sm m-0 float-end">
+                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                    <a class="page-link" asp-area="Patients" asp-controller="Appointments" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page - 1)">&laquo;</a>
+                </li>
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-area="Patients" asp-controller="Appointments" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@p">@p</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-area="Patients" asp-controller="Appointments" asp-action="Index" asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page + 1)">&raquo;</a>
+                </li>
+            </ul>
+        </div>
+    }
+
+</div>

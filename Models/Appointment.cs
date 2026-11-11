@@ -15,7 +15,7 @@
         public Patient Patient { get; set; } = null!;
         public int DoctorId { get; set; }
         public Doctor Doctor { get; set; } = null!;
-        public DateTime AppointmentDate { get; set; }
+        public DateOnly AppointmentDate { get; set; }
         public TimeOnly AppointmentTime { get; set; }
         public Status Status { get; set; }
         public string? ReasonForVisit { get; set; }

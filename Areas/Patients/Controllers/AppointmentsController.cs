@@ -1,0 +1,241 @@
+﻿using Clinic_Management_System.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Globalization;
+using System.Security.Claims;
+
+namespace Clinic_Management_System.Areas.Patients.Controllers
+{
+    [Area("Patients")]
+    [Authorize(Roles = SD.Patient_Role)]
+    public class AppointmentsController : Controller
+    {
+        private const int PageSize = 10;
+
+        private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IRepository<Patient> _patientRepository;
+        private readonly IRepository<Doctor> _doctorRepository;
+        private readonly IRepository<Specialization> _specializationRepository;
+        private readonly IAppointmentService _appointmentService;
+
+        public AppointmentsController(
+            IRepository<Appointment> appointmentRepository,
+            IRepository<Patient> patientRepository,
+            IRepository<Doctor> doctorRepository,
+            IRepository<Specialization> specializationRepository,
+            IAppointmentService appointmentService)
+        {
+            _appointmentRepository = appointmentRepository;
+            _patientRepository = patientRepository;
+            _doctorRepository = doctorRepository;
+            _specializationRepository = specializationRepository;
+            _appointmentService = appointmentService;
+        }
+
+        private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        public async Task<IActionResult> Index(CancellationToken cancellationToken, string filter = "upcoming", int page = 1)
+        {
+            filter = filter.ToLower();
+
+            var all = (await _appointmentRepository.GetAsync(
+                a => a.Patient.UserId == CurrentUserId,
+                include: q => q.Include(a => a.Doctor).ThenInclude(d => d.User)
+                               .Include(a => a.Doctor).ThenInclude(d => d.Specialization),
+                tracked: false,
+                cancellationToken: cancellationToken)).ToList();
+
+            var now = DateTime.Now;
+            bool IsCancelled(Appointment a) => a.Status == Status.Cancelled;
+            bool IsUpcoming(Appointment a) =>
+                (a.Status == Status.Pending || a.Status == Status.Confirmed) && AppointmentRules.StartsAt(a) >= now;
+
+            var upcoming = all.Where(IsUpcoming).OrderBy(AppointmentRules.StartsAt).ToList();
+            var cancelled = all.Where(IsCancelled).OrderByDescending(AppointmentRules.StartsAt).ToList();
+            var past = all.Where(a => !IsCancelled(a) && !IsUpcoming(a)).OrderByDescending(AppointmentRules.StartsAt).ToList();
+
+            var selected = upcoming;
+            if (filter == "past")
+            {
+                selected = past;
+            }
+            else if (filter == "cancelled")
+            {
+                selected = cancelled;
+            }
+
+            var totalPages = Math.Max(1, (int)Math.Ceiling(selected.Count / (double)PageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            var appointmentsIndexVM = new AppointmentsIndexVM
+            {
+                Filter = filter,
+                Page = page,
+                TotalPages = totalPages,
+                UpcomingCount = upcoming.Count,
+                PastCount = past.Count,
+                CancelledCount = cancelled.Count,
+                Items = selected.Skip((page - 1) * PageSize).Take(PageSize).Select(ToListItem).ToList()
+            };
+
+            return View(appointmentsIndexVM);
+        }
+
+        public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+        {
+            var appointment = await _appointmentRepository.GetOneAsync(
+                a => a.Id == id && a.Patient.UserId == CurrentUserId,
+                include: q => q.Include(a => a.Doctor).ThenInclude(d => d.User)
+                               .Include(a => a.Doctor).ThenInclude(d => d.Specialization)
+                               .Include(a => a.MedicalRecord),
+                tracked: false,
+                cancellationToken: cancellationToken);
+
+            if (appointment is null)
+                return NotFound();
+
+            var appointmentDetailsVM = new AppointmentDetailsVM
+            {
+                Id = appointment.Id,
+                StartsAt = AppointmentRules.StartsAt(appointment),
+                DoctorName = appointment.Doctor.User.Name,
+                SpecializationName = appointment.Doctor.Specialization.Name,
+                Status = appointment.Status.ToString(),
+                ReasonForVisit = appointment.ReasonForVisit,
+                CanCancel = AppointmentRules.CanCancel(appointment),
+                MedicalRecordId = appointment.MedicalRecord?.Id
+            };
+
+            return View(appointmentDetailsVM);
+        }
+
+        
+        [HttpGet]
+        public async Task<IActionResult> Create(int? doctorId, CancellationToken cancellationToken)
+        {
+            var bookAppointmentVM = new BookAppointmentVM();
+
+            if (doctorId.HasValue)
+            {
+                var doctor = await _doctorRepository.GetOneAsync(d => d.Id == doctorId.Value, tracked: false, cancellationToken: cancellationToken);
+                if (doctor is not null)
+                {
+                    bookAppointmentVM.DoctorId = doctor.Id;
+                    bookAppointmentVM.SpecializationId = doctor.SpecializationId;
+                }
+            }
+
+            await PopulateSpecializationsAsync(bookAppointmentVM, cancellationToken);
+            return View(bookAppointmentVM);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetDoctors(int specializationId, CancellationToken cancellationToken)
+        {
+            var doctors = await _doctorRepository.GetAsync(
+                d => d.SpecializationId == specializationId,
+                include: q => q.Include(d => d.User),
+                orderBy: q => q.OrderBy(d => d.User.Name),
+                tracked: false,
+                cancellationToken: cancellationToken);
+
+            return Json(doctors.Select(d => new { id = d.Id, name = d.User.Name }));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetAvailableSlots(int doctorId, DateOnly date, CancellationToken cancellationToken)
+        {
+            if (!AppointmentRules.IsBookableDate(date))
+                return Json(Array.Empty<object>());
+
+            var slots = await _appointmentService.GetAvailableSlotsAsync(doctorId, date, cancellationToken);
+
+            return Json(slots.Select(t => new
+            {
+                value = t.ToString("HH:mm", CultureInfo.InvariantCulture),
+                text = t.ToString("hh:mm tt", CultureInfo.InvariantCulture)
+            }));
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create(BookAppointmentVM bookAppointmentVM, CancellationToken cancellationToken)
+        {
+            if (ModelState.IsValid)
+            {
+                var date = bookAppointmentVM.Date!.Value;
+                var time = bookAppointmentVM.Time!.Value;
+
+                if (!AppointmentRules.IsBookableDate(date))
+                {
+                    ModelState.AddModelError(nameof(bookAppointmentVM.Date), $"Please choose a date within the next {AppointmentRules.MaxDaysAhead} days.");
+                }
+                else
+                {
+                    var slots = await _appointmentService.GetAvailableSlotsAsync(bookAppointmentVM.DoctorId!.Value, date, cancellationToken);
+                    if (!slots.Contains(time))
+                        ModelState.AddModelError(nameof(bookAppointmentVM.Time), "This time is no longer available. Please choose another one.");
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                await PopulateSpecializationsAsync(bookAppointmentVM, cancellationToken);
+                return View(bookAppointmentVM);
+            }
+
+            var patient = await _patientRepository.GetOneAsync(p => p.UserId == CurrentUserId, tracked: false, cancellationToken: cancellationToken);
+            if (patient is null)
+                return Forbid();
+
+            var appointment = new Appointment
+            {
+                PatientId = patient.Id,
+                DoctorId = bookAppointmentVM.DoctorId!.Value,
+                AppointmentDate = bookAppointmentVM.Date!.Value,
+                AppointmentTime = bookAppointmentVM.Time!.Value,
+                Status = Status.Pending,
+                ReasonForVisit = string.IsNullOrWhiteSpace(bookAppointmentVM.ReasonForVisit) ? null : bookAppointmentVM.ReasonForVisit.Trim()
+            };
+
+            try
+            {
+                await _appointmentRepository.AddAsync(appointment, cancellationToken);
+                await _appointmentRepository.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(nameof(bookAppointmentVM.Time), "Sorry, this time was just booked by someone else. Please choose another one.");
+                await PopulateSpecializationsAsync(bookAppointmentVM, cancellationToken);
+                return View(bookAppointmentVM);
+            }
+
+            TempData["success-notification"] = "Your appointment has been booked. The clinic will confirm it soon.";
+            return RedirectToAction(nameof(Details), new { id = appointment.Id });
+        }
+
+
+        
+        private async Task PopulateSpecializationsAsync(BookAppointmentVM bookAppointmentVM, CancellationToken cancellationToken)
+        {
+            var specializations = await _specializationRepository.GetAsync(
+                orderBy: q => q.OrderBy(s => s.Name),
+                tracked: false,
+                cancellationToken: cancellationToken);
+
+            bookAppointmentVM.Specializations = specializations
+                .Select(s => new SelectListItem(s.Name, s.Id.ToString()))
+                .ToList();
+        }
+
+        private static AppointmentListItemVM ToListItem(Appointment a) => new()
+        {
+            Id = a.Id,
+            StartsAt = AppointmentRules.StartsAt(a),
+            DoctorName = a.Doctor.User.Name,
+            SpecializationName = a.Doctor.Specialization.Name,
+            Status = a.Status.ToString(),
+            CanCancel = AppointmentRules.CanCancel(a)
+        };
+
+    }
+}

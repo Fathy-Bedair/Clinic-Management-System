@@ -99,10 +99,11 @@ namespace Clinic_Management_System.Areas.Public.Controllers
                 return View(loginVM);
             }
 
-            var user = await _userManager.FindByEmailAsync(loginVM.UserOREmail);
+            var userInput = loginVM.UserOREmail?.Trim();
+            var user = await _userManager.FindByEmailAsync(userInput);
             if (user == null)
             {
-                user = await _userManager.FindByNameAsync(loginVM.UserOREmail);
+                user = await _userManager.FindByNameAsync(userInput);
                 if (user == null)
                 {
                     ModelState.AddModelError(string.Empty, "Invalid login attempt.");
@@ -140,12 +141,12 @@ namespace Clinic_Management_System.Areas.Public.Controllers
                 return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
 
             if (roles.Contains(SD.Doctor_Role))
-                return RedirectToAction("Index", "Dashboard", new { area = "Doctor" });
+                return RedirectToAction("Index", "Dashboard", new { area = "Doctors" });
 
-            return RedirectToAction("Index", "Dashboard");
+            return RedirectToAction("Index", "Dashboard", new { area = "Patients" });
         }
 
-        [HttpPost]
+            [HttpPost]
         public async Task<IActionResult> Logout()
         {
             await _signInManager.SignOutAsync();

@@ -37,7 +37,7 @@
 
                     <div class="hero-actions" data-aos="fade-right" data-aos-delay="600">
                         @* [Authorize] on Patient/Appointments/Create sends guests to Login?returnUrl=... automatically *@
-                        <a asp-area="Patient" asp-controller="Appointments" asp-action="Create" class="btn btn-primary">Book Appointment</a>
+                        <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" class="btn btn-primary">Book Appointment</a>
                         <a asp-area="Public" asp-controller="Doctors" asp-action="Index" class="btn btn-outline">
                             <i class="bi bi-search me-2"></i>
                             Find a Doctor
@@ -153,7 +153,7 @@
                         <p>Create an account, choose your doctor, and pick a time that works for you.</p>
 
                         <div class="cta-wrapper">
-                            <a asp-area="Patient" asp-controller="Appointments" asp-action="Create" class="primary-cta">
+                            <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" class="primary-cta">
                                 <span>Book Appointment</span>
                                 <i class="bi bi-arrow-right"></i>
                             </a>

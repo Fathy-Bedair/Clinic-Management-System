@@ -1,0 +1,78 @@
+﻿@*
+    Areas/Patients/Views/Appointments/Details.cshtml
+    ------------------------------------------------------------------
+    One appointment + Cancel (only when the rules allow it) + link to the medical record (only if one exists).
+*@
+@model AppointmentDetailsVM
+@using System.Globalization
+@using Clinic_Management_System.Services
+@{
+    ViewData["Title"] = "Appointment Details";
+
+    var isActive = Model.Status == "Pending" || Model.Status == "Confirmed";
+    var isFuture = Model.StartsAt > DateTime.Now;
+}
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card card-primary card-outline mb-4">
+
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title">Appointment #@Model.Id</h3>
+                <partial name="_StatusBadge" model="Model.Status" />
+            </div>
+
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Doctor</dt>
+                    <dd class="col-sm-8">@Model.DoctorName</dd>
+
+                    <dt class="col-sm-4">Specialization</dt>
+                    <dd class="col-sm-8">@Model.SpecializationName</dd>
+
+                    <dt class="col-sm-4">Date</dt>
+                    <dd class="col-sm-8">@Model.StartsAt.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)</dd>
+
+                    <dt class="col-sm-4">Time</dt>
+                    <dd class="col-sm-8">@Model.StartsAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)</dd>
+
+                    <dt class="col-sm-4">Reason for visit</dt>
+                    <dd class="col-sm-8 mb-0">@(string.IsNullOrWhiteSpace(Model.ReasonForVisit) ? "—" : Model.ReasonForVisit)</dd>
+                </dl>
+
+                @if (isActive && isFuture && !Model.CanCancel)
+                {
+                    <div class="alert alert-secondary mt-4 mb-0">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Appointments can be cancelled online up to @AppointmentRules.CancellationWindowHours hours before the visit.
+                        Please contact the clinic if you need to change this one.
+                    </div>
+                }
+            </div>
+
+            <div class="card-footer d-flex flex-wrap gap-2">
+                <a asp-area="Patients" asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i> Back to appointments
+                </a>
+
+                @if (Model.MedicalRecordId is not null)
+                {
+                    <a asp-area="Patients" asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@Model.MedicalRecordId" class="btn btn-outline-primary">
+                        <i class="bi bi-file-earmark-medical me-1"></i> View medical record
+                    </a>
+                }
+
+                @if (Model.CanCancel)
+                {
+                    <form asp-area="Patients" asp-controller="Appointments" asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                          onsubmit="return confirm('Cancel this appointment?');">
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-x-circle me-1"></i> Cancel appointment
+                        </button>
+                    </form>
+                }
+            </div>
+
+        </div>
+    </div>
+</div>

@@ -1,0 +1,139 @@
+﻿@*
+    Areas/Doctors/Views/MedicalRecords/Details.cshtml
+    ------------------------------------------------------------------
+    The doctor's read-only view of a record he wrote: summary, prescription, attachments (ownership-checked Download).
+*@
+@model DoctorMedicalRecordDetailsVM
+@using System.Globalization
+@using System.IO
+@{
+    ViewData["Title"] = "Medical Record";
+
+    string FileIcon(string fileName) => System.IO.Path.GetExtension(fileName).ToLowerInvariant() switch
+    {
+        ".pdf" => "bi-file-earmark-pdf",
+        ".jpg" or ".jpeg" or ".png" => "bi-file-earmark-image",
+        _ => "bi-file-earmark"
+    };
+}
+
+<div class="row">
+
+    <div class="col-lg-8">
+
+        <div class="card card-primary card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Visit Summary</h3>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Patient</dt>
+                    <dd class="col-sm-8">@Model.PatientName</dd>
+
+                    <dt class="col-sm-4">Date</dt>
+                    <dd class="col-sm-8">@(Model.StartsAt?.ToString("dddd, dd MMMM yyyy 'at' hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</dd>
+
+                    <dt class="col-sm-4">Diagnosis</dt>
+                    <dd class="col-sm-8" style="white-space: pre-line;">@Model.Diagnosis</dd>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Symptoms))
+                    {
+                        <dt class="col-sm-4">Symptoms</dt>
+                        <dd class="col-sm-8" style="white-space: pre-line;">@Model.Symptoms</dd>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Notes))
+                    {
+                        <dt class="col-sm-4">Doctor's notes</dt>
+                        <dd class="col-sm-8 mb-0" style="white-space: pre-line;">@Model.Notes</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+
+        <div class="card card-info card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Prescription</h3>
+            </div>
+
+            @if (Model.Prescriptions.Count == 0)
+            {
+                <div class="card-body text-center text-secondary py-4">
+                    <i class="bi bi-capsule fs-1 d-block mb-2"></i>
+                    <p class="mb-0">No medicines were prescribed.</p>
+                </div>
+            }
+            else
+            {
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th>Dosage</th>
+                                    <th>Frequency</th>
+                                    <th class="text-end">Duration</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in Model.Prescriptions)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@p.MedicineName</td>
+                                        <td>@p.Dosage</td>
+                                        <td>@p.Frequency</td>
+                                        <td class="text-end text-nowrap">@p.DurationDays @(p.DurationDays == 1 ? "day" : "days")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+
+    <div class="col-lg-4">
+
+        <div class="card card-success card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Attachments</h3>
+            </div>
+
+            @if (Model.Attachments.Count == 0)
+            {
+                <div class="card-body text-center text-secondary py-4">
+                    <i class="bi bi-paperclip fs-1 d-block mb-2"></i>
+                    <p class="mb-0">No files attached.</p>
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var f in Model.Attachments)
+                    {
+                        <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Download" asp-route-id="@f.Id"
+                           class="list-group-item list-group-item-action d-flex align-items-center">
+                            <i class="bi @FileIcon(f.FileName) fs-4 me-2"></i>
+                            <span class="text-break">@f.FileName</span>
+                            <i class="bi bi-download ms-auto ps-2"></i>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="d-grid gap-2 mb-4">
+            <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
+                <i class="bi bi-pencil me-1"></i> Edit record
+            </a>
+            <a asp-area="Doctors" asp-controller="Appointments" asp-action="Details" asp-route-id="@Model.AppointmentId" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Back to appointment
+            </a>
+        </div>
+
+    </div>
+
+</div>

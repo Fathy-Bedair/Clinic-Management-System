@@ -1,0 +1,215 @@
+﻿@*
+    Areas/Doctors/Views/MedicalRecords/_RecordForm.cshtml
+    ------------------------------------------------------------------
+    The form shared by Create and Edit (Model.Id == 0 means "new").
+    - Prescription rows are added / removed with JavaScript. After every change the rows are RE-INDEXED so the input
+      names are always Prescriptions[0].X, Prescriptions[1].X ... with no gaps (MVC list binding stops at a gap).
+    - The row inputs are plain HTML (not asp-for) so the same markup can be used for the JS template; their server-side
+      errors are read from ModelState with RowError(...).
+    - The form is multipart/form-data because of the file input.
+*@
+@model MedicalRecordFormVM
+@using System.Globalization
+@{
+    var isEdit = Model.Id != 0;
+
+    // Error text for one cell of the prescription table, as produced by the server-side validation
+    string RowError(int index, string field) =>
+        ViewData.ModelState.TryGetValue($"Prescriptions[{index}].{field}", out var entry) && entry.Errors.Count > 0
+            ? entry.Errors[0].ErrorMessage
+            : "";
+}
+
+<form asp-area="Doctors" asp-controller="MedicalRecords" asp-action="@(isEdit ? "Edit" : "Create")" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="AppointmentId" value="@Model.AppointmentId" />
+
+    <!-- Visit -->
+    <div class="card card-info card-outline mb-4">
+        <div class="card-body py-3">
+            <i class="bi bi-person me-1"></i> <strong>@Model.PatientName</strong>
+            <span class="text-secondary ms-3">
+                <i class="bi bi-calendar-event me-1"></i>
+                @(Model.StartsAt?.ToString("ddd, dd MMM yyyy 'at' hh:mm tt", CultureInfo.InvariantCulture) ?? "—")
+            </span>
+        </div>
+    </div>
+
+    <!-- Clinical notes -->
+    <div class="card card-primary card-outline mb-4">
+        <div class="card-header"><h3 class="card-title">Diagnosis</h3></div>
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="Diagnosis" class="form-label">Diagnosis <span class="text-danger">*</span></label>
+                <textarea asp-for="Diagnosis" class="form-control" rows="3" maxlength="1000"></textarea>
+                <span asp-validation-for="Diagnosis" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Symptoms" class="form-label">Symptoms</label>
+                <textarea asp-for="Symptoms" class="form-control" rows="3" maxlength="2000"></textarea>
+                <span asp-validation-for="Symptoms" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-0">
+                <label asp-for="Notes" class="form-label">Doctor's notes</label>
+                <textarea asp-for="Notes" class="form-control" rows="3" maxlength="2000"></textarea>
+                <span asp-validation-for="Notes" class="text-danger small"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Prescription -->
+    <div class="card card-info card-outline mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title">Prescription</h3>
+            <button type="button" id="add-row" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i> Add medicine
+            </button>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Dosage</th>
+                            <th>Frequency</th>
+                            <th style="width: 120px;">Days</th>
+                            <th style="width: 50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="prescriptions-body">
+                        @for (var i = 0; i < Model.Prescriptions.Count; i++)
+                        {
+                            var row = Model.Prescriptions[i];
+                            <tr>
+                                <td>
+                                    <input data-field="MedicineName" name="Prescriptions[@i].MedicineName" value="@row.MedicineName" class="form-control form-control-sm" maxlength="150" required placeholder="Medicine name" />
+                                    <div class="text-danger small">@RowError(i, "MedicineName")</div>
+                                </td>
+                                <td>
+                                    <input data-field="Dosage" name="Prescriptions[@i].Dosage" value="@row.Dosage" class="form-control form-control-sm" maxlength="100" required placeholder="e.g. 500 mg" />
+                                    <div class="text-danger small">@RowError(i, "Dosage")</div>
+                                </td>
+                                <td>
+                                    <input data-field="Frequency" name="Prescriptions[@i].Frequency" value="@row.Frequency" class="form-control form-control-sm" maxlength="100" required placeholder="e.g. Twice daily" />
+                                    <div class="text-danger small">@RowError(i, "Frequency")</div>
+                                </td>
+                                <td>
+                                    <input data-field="DurationDays" name="Prescriptions[@i].DurationDays" value="@row.DurationDays" type="number" min="1" max="365" class="form-control form-control-sm" required />
+                                    <div class="text-danger small">@RowError(i, "DurationDays")</div>
+                                </td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-outline-danger btn-sm remove-row" title="Remove"><i class="bi bi-trash"></i></button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="no-medicines" class="text-center text-secondary py-4 @(Model.Prescriptions.Count > 0 ? "d-none" : "")">
+                No medicines added. Use <strong>Add medicine</strong> if the patient needs a prescription.
+            </div>
+        </div>
+
+        <div class="card-footer text-secondary small">
+            <span asp-validation-for="Prescriptions" class="text-danger"></span>
+            Every row must be complete, or remove it.
+        </div>
+    </div>
+
+    <!-- Attachments -->
+    <div class="card card-success card-outline mb-4">
+        <div class="card-header"><h3 class="card-title">Attachments</h3></div>
+        <div class="card-body">
+
+            @if (isEdit && Model.ExistingAttachments.Count > 0)
+            {
+                <div class="mb-3">
+                    <div class="form-label">Current files <span class="text-secondary">(tick to remove)</span></div>
+                    <ul class="list-group">
+                        @foreach (var f in Model.ExistingAttachments)
+                        {
+                            <li class="list-group-item d-flex align-items-center">
+                                <i class="bi bi-paperclip me-2"></i>
+                                <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Download" asp-route-id="@f.Id" class="text-break">@f.FileName</a>
+                                <div class="form-check ms-auto mb-0">
+                                    <input class="form-check-input" type="checkbox" name="RemoveAttachmentIds" value="@f.Id" id="remove-@f.Id"
+                                           checked="@Model.RemoveAttachmentIds.Contains(f.Id)" />
+                                    <label class="form-check-label text-danger" for="remove-@f.Id">Remove</label>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <label for="NewFiles" class="form-label">@(isEdit ? "Add more files" : "Lab results, X-rays...")</label>
+            <input type="file" id="NewFiles" name="NewFiles" class="form-control" multiple accept=".pdf,.jpg,.jpeg,.png" />
+            <div class="form-text">PDF, JPG or PNG &middot; up to 5 MB each &middot; up to 5 files at a time.</div>
+            <span asp-validation-for="NewFiles" class="text-danger small d-block"></span>
+        </div>
+    </div>
+
+    <div class="mb-4">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2-circle me-1"></i> @(isEdit ? "Save Changes" : "Save Record")
+        </button>
+        <a asp-area="Doctors" asp-controller="Appointments" asp-action="Details" asp-route-id="@Model.AppointmentId" class="btn btn-outline-secondary ms-2">Cancel</a>
+    </div>
+</form>
+
+<!-- Blank prescription row, cloned by the "Add medicine" button -->
+<template id="prescription-template">
+    <tr>
+        <td><input data-field="MedicineName" class="form-control form-control-sm" maxlength="150" required placeholder="Medicine name" /></td>
+        <td><input data-field="Dosage" class="form-control form-control-sm" maxlength="100" required placeholder="e.g. 500 mg" /></td>
+        <td><input data-field="Frequency" class="form-control form-control-sm" maxlength="100" required placeholder="e.g. Twice daily" /></td>
+        <td><input data-field="DurationDays" type="number" min="1" max="365" value="7" class="form-control form-control-sm" required /></td>
+        <td class="text-end">
+            <button type="button" class="btn btn-outline-danger btn-sm remove-row" title="Remove"><i class="bi bi-trash"></i></button>
+        </td>
+    </tr>
+</template>
+
+<script>
+    (function () {
+        const body = document.getElementById('prescriptions-body');
+        const template = document.getElementById('prescription-template');
+        const emptyMessage = document.getElementById('no-medicines');
+        const MAX_ROWS = 20;
+
+        // Rename the inputs of every row to Prescriptions[0].X, Prescriptions[1].X ... (no gaps after a removal)
+        function reindex() {
+            body.querySelectorAll('tr').forEach(function (row, index) {
+                row.querySelectorAll('[data-field]').forEach(function (input) {
+                    input.name = 'Prescriptions[' + index + '].' + input.dataset.field;
+                    input.id = 'Prescriptions_' + index + '__' + input.dataset.field;
+                });
+            });
+            emptyMessage.classList.toggle('d-none', body.children.length > 0);
+            document.getElementById('add-row').disabled = body.children.length >= MAX_ROWS;
+        }
+
+        document.getElementById('add-row').addEventListener('click', function () {
+            if (body.children.length >= MAX_ROWS) return;
+            body.appendChild(template.content.cloneNode(true));
+            reindex();
+            body.lastElementChild.querySelector('[data-field="MedicineName"]').focus();
+        });
+
+        body.addEventListener('click', function (event) {
+            const button = event.target.closest('.remove-row');
+            if (!button) return;
+            button.closest('tr').remove();
+            reindex();
+        });
+
+        reindex();
+    })();
+</script>

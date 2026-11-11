@@ -9,7 +9,7 @@
     {
         public int Id { get; set; }
         public string UserId { get; set; } = string.Empty;
-        public DateTime DateOfBirth { get; set; }
+        public DateOnly DateOfBirth { get; set; }
         public PGender Gender { get; set; }
         public string? BloodType { get; set; }
         [ValidateNever]
