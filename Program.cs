@@ -35,7 +35,7 @@ namespace Clinic_Management_System
             app.MapStaticAssets();
             app.MapControllerRoute(
                 name: "default",
-                pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}")
+                pattern: "{area=Public}/{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
 
             app.Run();

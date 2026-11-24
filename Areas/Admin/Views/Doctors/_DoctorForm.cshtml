@@ -1,0 +1,130 @@
+﻿@*
+    Areas/Admin/Views/Doctors/_DoctorForm.cshtml
+    ------------------------------------------------------------------
+    The form shared by Create and Edit (Model.Id == 0 means "new doctor").
+    Create: email + temporary password are editable.  Edit: the email is read-only and there is no password field.
+*@
+@model DoctorFormVM
+@{
+    var isNew = Model.Id == 0;
+    var hasPicture = !string.IsNullOrWhiteSpace(Model.CurrentPicture);
+}
+
+<form asp-area="Admin" asp-controller="Doctors" asp-action="@(isNew ? "Create" : "Edit")" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="Id" value="@Model.Id" />
+
+    <div class="card card-primary card-outline mb-4">
+        <div class="card-header">
+            <h3 class="card-title">@(isNew ? "New Doctor" : "Edit Doctor")</h3>
+        </div>
+
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <!-- Picture -->
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <div>
+                    <img id="picture-preview" src="@Model.CurrentPicture" alt="Profile picture"
+                         class="rounded-circle border @(hasPicture ? "" : "d-none")"
+                         style="width: 96px; height: 96px; object-fit: cover;" />
+                    <div id="picture-placeholder"
+                         class="rounded-circle border bg-body-secondary d-flex align-items-center justify-content-center @(hasPicture ? "d-none" : "")"
+                         style="width: 96px; height: 96px;">
+                        <i class="bi bi-person-fill fs-1 text-secondary"></i>
+                    </div>
+                </div>
+
+                <div class="flex-grow-1">
+                    <label for="NewPicture" class="form-label">Profile picture <span class="text-secondary">(optional)</span></label>
+                    <input type="file" id="NewPicture" name="NewPicture" class="form-control" accept=".jpg,.jpeg,.png" />
+                    <div class="form-text">JPG or PNG, up to 2 MB.</div>
+                    <span asp-validation-for="NewPicture" class="text-danger small d-block"></span>
+
+                    @if (hasPicture)
+                    {
+                        <div class="form-check mt-2">
+                            <input asp-for="RemovePicture" class="form-check-input" />
+                            <label asp-for="RemovePicture" class="form-check-label">Remove the current picture</label>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Email" class="form-label">Email (login name)</label>
+                    @if (isNew)
+                    {
+                        <input asp-for="Email" type="email" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    }
+                    else
+                    {
+                        <input class="form-control" value="@Model.Email" readonly disabled />
+                        <div class="form-text">The email can't be changed.</div>
+                    }
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="PhoneNumber" class="form-label"></label>
+                    <input asp-for="PhoneNumber" type="tel" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="SpecializationId" class="form-label"></label>
+                    <select asp-for="SpecializationId" asp-items="Model.Specializations" class="form-select">
+                        <option value="">Select a specialization</option>
+                    </select>
+                    <span asp-validation-for="SpecializationId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="YearsOfExperience" class="form-label"></label>
+                    <input asp-for="YearsOfExperience" type="number" min="0" max="60" step="1" class="form-control" />
+                    <span asp-validation-for="YearsOfExperience" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Price" class="form-label"></label>
+                    <div class="input-group">
+                        <input asp-for="Price" type="number" min="0" step="1" class="form-control" />
+                        <span class="input-group-text">EGP</span>
+                    </div>
+                    <span asp-validation-for="Price" class="text-danger small"></span>
+                </div>
+                <div class="col-12 mb-0">
+                    <label asp-for="Bio" class="form-label"></label>
+                    <textarea asp-for="Bio" class="form-control" rows="4" maxlength="1000"></textarea>
+                    <span asp-validation-for="Bio" class="text-danger small"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check2 me-1"></i> @(isNew ? "Create Doctor" : "Save Changes")
+            </button>
+            <a asp-area="Admin" asp-controller="Doctors" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+        </div>
+    </div>
+</form>
+
+<script>
+    // Show the chosen picture right away (nothing is uploaded until the form is submitted)
+    document.getElementById('NewPicture').addEventListener('change', function () {
+        const file = this.files[0];
+        if (!file) return;
+
+        const preview = document.getElementById('picture-preview');
+        preview.src = URL.createObjectURL(file);
+        preview.classList.remove('d-none');
+        document.getElementById('picture-placeholder').classList.add('d-none');
+    });
+</script>

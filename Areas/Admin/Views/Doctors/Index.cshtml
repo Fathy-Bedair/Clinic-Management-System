@@ -1,93 +1,148 @@
-﻿@model IEnumerable<Doctor>
-
+﻿@*
+    Areas/Admin/Views/Doctors/Index.cshtml
+    ------------------------------------------------------------------
+    All doctors: search (name / email), specialization + status filters, pagination.
+*@
+@model AdminDoctorsIndexVM
+@using System.Globalization
 @{
-    ViewData["Title"] = "Manage Doctors";
-    Layout = "_AdminLayout";
+    ViewData["Title"] = "Doctors";
 }
 
-<!-- Page Heading -->
-<div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0 text-gray-800">Doctors</h1>
-    <a asp-area="Admin" asp-controller="Doctors" asp-action="Create" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm">
-        <i class="fas fa-plus fa-sm text-white-50"></i> Add New Doctor
-    </a>
-</div>
+<div class="card card-primary card-outline mb-4">
 
-<!-- DataTales Example -->
-<div class="card shadow mb-4">
-    <div class="card-header py-3">
-        <h6 class="m-0 font-weight-bold text-primary">Doctors List</h6>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title">Doctors <span class="badge text-bg-secondary ms-1">@Model.TotalCount</span></h3>
+        <a asp-area="Admin" asp-controller="Doctors" asp-action="Create" class="btn btn-primary btn-sm">
+            <i class="bi bi-person-plus me-1"></i> Add Doctor
+        </a>
     </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th>Doctor Name</th>
-                        <th>Specialization</th>
-                        <th>Phone Number</th>
-                        <th class="text-center">Status</th>
-                        <th class="text-center" style="width: 180px;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model != null && Model.Any())
+
+    <!-- Filters (GET) -->
+    <div class="card-body border-bottom">
+        <form asp-area="Admin" asp-controller="Doctors" asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label for="search" class="form-label mb-1">Search</label>
+                <input id="search" name="search" value="@Model.Search" class="form-control" placeholder="Name or email" />
+            </div>
+
+            <div class="col-md-3">
+                <label for="specializationId" class="form-label mb-1">Specialization</label>
+                <select id="specializationId" name="specializationId" class="form-select">
+                    <option value="">All</option>
+                    @foreach (var s in Model.Specializations)
                     {
-                        foreach (var item in Model)
+                        <option value="@s.Value" selected="@(s.Value == Model.SpecializationId?.ToString())">@s.Text</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label for="status" class="form-label mb-1">Status</label>
+                <select id="status" name="status" class="form-select">
+                    <option value="">All</option>
+                    <option value="active" selected="@(Model.Status == "active")">Active</option>
+                    <option value="inactive" selected="@(Model.Status == "inactive")">Inactive</option>
+                </select>
+            </div>
+
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i> Apply</button>
+                <a asp-area="Admin" asp-controller="Doctors" asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card-body text-center text-secondary py-5">
+            <i class="bi bi-person-badge fs-1 d-block mb-2"></i>
+            <p class="mb-0">No doctors match your filters.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Doctor</th>
+                            <th>Specialization</th>
+                            <th class="text-center">Experience</th>
+                            <th class="text-end">Fee</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model.Items)
                         {
                             <tr>
-                                 <td class="font-weight-bold text-gray-800">@item.User.Name</td>
-
-                                <!-- بنعرض اسم التخصص من خلال الـ Navigation Property -->
-                                <td>@item.Specialization?.Name</td>
-
-                                <td>@item.User.PhoneNumber</td>
-
-                                <td class="text-center">
-                                    @if (item.User.IsActive)
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        @if (!string.IsNullOrWhiteSpace(d.Picture))
+                                        {
+                                            <img src="@d.Picture" alt="@d.Name" class="rounded-circle me-2" style="width: 40px; height: 40px; object-fit: cover;" />
+                                        }
+                                        else
+                                        {
+                                            <span class="rounded-circle bg-body-secondary d-inline-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                <i class="bi bi-person-fill text-secondary"></i>
+                                            </span>
+                                        }
+                                        <div>
+                                            <a asp-area="Admin" asp-controller="Doctors" asp-action="Details" asp-route-id="@d.Id" class="fw-semibold text-reset text-decoration-none">@d.Name</a>
+                                            <div class="text-secondary fs-7">@d.Email</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>@d.Specialization</td>
+                                <td class="text-center">@d.YearsOfExperience yrs</td>
+                                <td class="text-end text-nowrap">@d.Price.ToString("0.##", CultureInfo.InvariantCulture) EGP</td>
+                                <td>
+                                    @if (d.IsActive)
                                     {
-                                        <span class="badge badge-success px-2 py-1">Active</span>
+                                        <span class="badge text-bg-success">Active</span>
                                     }
                                     else
                                     {
-                                        <span class="badge badge-danger px-2 py-1">Inactive</span>
+                                        <span class="badge text-bg-secondary">Inactive</span>
                                     }
-                                </td> 
-
-                                <td class="text-center">
-                                    <!-- Details Button -->
-                                    <a asp-area="Admin" asp-controller="Doctors" asp-action="Details" asp-route-id="@item.Id" class="btn btn-info btn-circle btn-sm" title="View Details">
-                                        <i class="fas fa-info-circle"></i>
-                                    </a>
-                                    <!-- Edit Button -->
-                                    <a asp-area="Admin" asp-controller="Doctors" asp-action="Edit" asp-route-id="@item.Id" class="btn btn-warning btn-circle btn-sm" title="Edit">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-area="Admin" asp-controller="Doctors" asp-action="Details" asp-route-id="@d.Id" class="btn btn-outline-secondary btn-sm">Details</a>
+                                    <a asp-area="Admin" asp-controller="Doctors" asp-action="Edit" asp-route-id="@d.Id" class="btn btn-outline-primary btn-sm">Edit</a>
                                 </td>
                             </tr>
                         }
-                    }
-                    else
-                    {
-                        <tr>
-                            <td colspan="5" class="text-center">No doctors found.</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    }
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer clearfix">
+            <ul class="pagination pagination-sm m-0 float-end">
+                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                    <a class="page-link" asp-area="Admin" asp-controller="Doctors" asp-action="Index"
+                       asp-route-search="@Model.Search" asp-route-specializationId="@Model.SpecializationId" asp-route-status="@Model.Status" asp-route-page="@(Model.Page - 1)">&laquo;</a>
+                </li>
+                @for (var i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-area="Admin" asp-controller="Doctors" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-specializationId="@Model.SpecializationId" asp-route-status="@Model.Status" asp-route-page="@i">@i</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-area="Admin" asp-controller="Doctors" asp-action="Index"
+                       asp-route-search="@Model.Search" asp-route-specializationId="@Model.SpecializationId" asp-route-status="@Model.Status" asp-route-page="@(Model.Page + 1)">&raquo;</a>
+                </li>
+            </ul>
+        </div>
+    }
+
 </div>
-
-@section Scripts {
-    <!-- Page level plugins -->
-    <script src="~/vendor/datatables/jquery.dataTables.min.js"></script>
-    <script src="~/vendor/datatables/dataTables.bootstrap4.min.js"></script>
-
-    <!-- Page level custom scripts -->
-    <script>
-        $(document).ready(function() {
-            $('#dataTable').DataTable();
-        });
-    </script>
-}

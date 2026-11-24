@@ -1,0 +1,110 @@
+﻿@*
+    Areas/Admin/Views/Admins/Index.cshtml     (Super Admin only)
+    ------------------------------------------------------------------
+    The admin accounts: search, add, deactivate / activate. Super Admin accounts are not listed here.
+*@
+@model AdminAccountsIndexVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "Admins";
+}
+
+<div class="card card-primary card-outline mb-4">
+
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title">Admin Accounts <span class="badge text-bg-secondary ms-1">@Model.Items.Count</span></h3>
+
+        <div class="d-flex flex-wrap gap-2">
+            <form asp-area="Admin" asp-controller="Admins" asp-action="Index" method="get" class="d-flex gap-2">
+                <input name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Name or email" style="min-width: 200px;" />
+                <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-search"></i></button>
+                @if (!string.IsNullOrEmpty(Model.Search))
+                {
+                    <a asp-area="Admin" asp-controller="Admins" asp-action="Index" class="btn btn-outline-secondary btn-sm">Clear</a>
+                }
+            </form>
+
+            <a asp-area="Admin" asp-controller="Admins" asp-action="Create" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-plus me-1"></i> Add Admin
+            </a>
+        </div>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card-body text-center text-secondary py-5">
+            <i class="bi bi-shield-lock fs-1 d-block mb-2"></i>
+            <p class="mb-0">@(string.IsNullOrEmpty(Model.Search) ? "There are no admin accounts yet." : "No admins match your search.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Admin</th>
+                            <th>Phone</th>
+                            <th>Created</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold">@a.Name</span>
+                                    @if (a.IsMe)
+                                    {
+                                        <span class="badge text-bg-info ms-1">You</span>
+                                    }
+                                    <div class="text-secondary fs-7">@a.Email</div>
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(a.Phone) ? "—" : a.Phone)</td>
+                                <td class="text-nowrap">@a.CreatedAt.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</td>
+                                <td>
+                                    @if (a.IsActive)
+                                    {
+                                        <span class="badge text-bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-secondary">Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if (a.IsMe)
+                                    {
+                                        <span class="text-secondary small">—</span>
+                                    }
+                                    else if (a.IsActive)
+                                    {
+                                        <form asp-area="Admin" asp-controller="Admins" asp-action="Deactivate" asp-route-id="@a.Id" method="post" class="d-inline"
+                                              data-confirm="Deactivate @a.Name? They will not be able to sign in." onsubmit="return confirm(this.dataset.confirm);">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-area="Admin" asp-controller="Admins" asp-action="Activate" asp-route-id="@a.Id" method="post" class="d-inline">
+                                            <button type="submit" class="btn btn-success btn-sm">Activate</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="card-footer text-secondary small">
+        <i class="bi bi-info-circle me-1"></i>
+        Only a Super Admin sees this page. Admins manage doctors, patients, specializations and appointments, but can't create other admins.
+    </div>
+
+</div>

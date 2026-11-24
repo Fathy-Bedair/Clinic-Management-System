@@ -1,0 +1,63 @@
+﻿@*
+    Areas/Admin/Views/Shared/_Sidebar.cshtml
+    ------------------------------------------------------------------
+    The Admin menu, rendered by the shared Views/Shared/_DashboardLayout.cshtml.
+    The admin manages accounts, appointments and statistics only - there is deliberately no menu entry for medical records.
+*@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+
+    // "active" when the current controller is one of the given ones
+    string Active(params string[] controllers) =>
+        controllers.Contains(controller, StringComparer.OrdinalIgnoreCase) ? "active" : "";
+}
+<ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" data-accordion="false" id="navigation">
+
+    <li class="nav-item">
+        <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="nav-link @Active("Dashboard")">
+            <i class="nav-icon bi bi-speedometer2"></i>
+            <p>Dashboard</p>
+        </a>
+    </li>
+
+    <li class="nav-header">MANAGEMENT</li>
+    <li class="nav-item">
+        <a asp-area="Admin" asp-controller="Doctors" asp-action="Index" class="nav-link @Active("Doctors")">
+            <i class="nav-icon bi bi-person-badge"></i>
+            <p>Doctors</p>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-area="Admin" asp-controller="Patients" asp-action="Index" class="nav-link @Active("Patients")">
+            <i class="nav-icon bi bi-people"></i>
+            <p>Patients</p>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-area="Admin" asp-controller="Specializations" asp-action="Index" class="nav-link @Active("Specializations")">
+            <i class="nav-icon bi bi-tags"></i>
+            <p>Specializations</p>
+        </a>
+    </li>
+
+    <li class="nav-header">CLINIC</li>
+    <li class="nav-item">
+        <a asp-area="Admin" asp-controller="Appointments" asp-action="Index" class="nav-link @Active("Appointments")">
+            <i class="nav-icon bi bi-calendar-check"></i>
+            <p>Appointments</p>
+        </a>
+    </li>
+
+    @* Only a Super Admin sees this category (the controller enforces the same rule: a normal Admin gets 403) *@
+    @if (User.IsInRole(SD.Super_Admin_Role))
+    {
+        <li class="nav-header">ADMINISTRATION</li>
+        <li class="nav-item">
+            <a asp-area="Admin" asp-controller="Admins" asp-action="Index" class="nav-link @Active("Admins")">
+                <i class="nav-icon bi bi-shield-lock"></i>
+                <p>Admins</p>
+            </a>
+        </li>
+    }
+
+</ul>

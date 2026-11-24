@@ -1,140 +1,199 @@
-﻿@{
+﻿@*
+    Areas/Admin/Views/Dashboard/Index.cshtml
+    ------------------------------------------------------------------
+    Cards (rendered by the server) + 3 charts (loaded with AJAX from Dashboard/GetChartData and drawn by Chart.js).
+    Chart.js comes from the jsDelivr CDN (the same CDN the layout already uses), so the page needs internet access.
+*@
+@model AdminDashboardVM
+@using System.Globalization
+@{
     ViewData["Title"] = "Dashboard";
-    Layout = "_AdminLayout";
 }
 
-<!-- Page Heading -->
-<div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0 text-gray-800">Dashboard Overview</h1>
-</div>
-
-<!-- Content Row (Stats Cards) -->
+<!-- Cards -->
 <div class="row">
-
-    <!-- Today's Appointments Card -->
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card border-left-primary shadow h-100 py-2">
-            <div class="card-body">
-                <div class="row no-gutters align-items-center">
-                    <div class="col mr-2">
-                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                            Today's Appointments
-                        </div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">24</div>
-                    </div>
-                    <div class="col-auto">
-                        <i class="fas fa-calendar-day fa-2x text-gray-300"></i>
-                    </div>
-                </div>
+    <div class="col-12 col-sm-6 col-lg">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-primary shadow-sm"><i class="bi bi-person-badge"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Active Doctors</span>
+                <span class="info-box-number">@Model.ActiveDoctors</span>
             </div>
         </div>
     </div>
 
-    <!-- Monthly Revenue Card -->
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card border-left-success shadow h-100 py-2">
-            <div class="card-body">
-                <div class="row no-gutters align-items-center">
-                    <div class="col mr-2">
-                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                            Monthly Revenue
-                        </div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">£15,000</div>
-                    </div>
-                    <div class="col-auto">
-                        <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
-                    </div>
-                </div>
+    <div class="col-12 col-sm-6 col-lg">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-info shadow-sm"><i class="bi bi-people"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Active Patients</span>
+                <span class="info-box-number">@Model.ActivePatients</span>
             </div>
         </div>
     </div>
 
-    <!-- Active Doctors Card -->
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card border-left-info shadow h-100 py-2">
-            <div class="card-body">
-                <div class="row no-gutters align-items-center">
-                    <div class="col mr-2">
-                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                            Active Doctors
-                        </div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">12</div>
-                    </div>
-                    <div class="col-auto">
-                        <i class="fas fa-user-md fa-2x text-gray-300"></i>
-                    </div>
-                </div>
+    <div class="col-12 col-sm-6 col-lg">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-success shadow-sm"><i class="bi bi-calendar-day"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Today's Appointments</span>
+                <span class="info-box-number">@Model.TodayAppointments</span>
             </div>
         </div>
     </div>
 
-    <!-- Pending Appointments Card -->
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card border-left-warning shadow h-100 py-2">
-            <div class="card-body">
-                <div class="row no-gutters align-items-center">
-                    <div class="col mr-2">
-                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                            Pending Appointments
-                        </div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">8</div>
-                    </div>
-                    <div class="col-auto">
-                        <i class="fas fa-clock fa-2x text-gray-300"></i>
-                    </div>
-                </div>
+    <div class="col-12 col-sm-6 col-lg">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-warning shadow-sm"><i class="bi bi-hourglass-split"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Pending Confirmation</span>
+                <span class="info-box-number">@Model.PendingAppointments</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg">
+        <div class="info-box">
+            <span class="info-box-icon text-bg-danger shadow-sm"><i class="bi bi-cash-coin"></i></span>
+            <div class="info-box-content">
+                <span class="info-box-text">Revenue This Month</span>
+                <span class="info-box-number">@Model.RevenueThisMonth.ToString("N0", CultureInfo.InvariantCulture) <small>EGP</small></span>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Content Row (Charts) -->
-<div class="row">
-    <!-- Area Chart -->
-    <div class="col-xl-8 col-lg-7">
-        <div class="card shadow mb-4">
-            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                <h6 class="m-0 font-weight-bold text-primary">Revenue Overview</h6>
+<!-- Charts: the URL of the AJAX endpoint travels in a data attribute -->
+<div id="charts" data-url="@Url.Action("GetChartData", "Dashboard", new { area = "Admin" })">
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card card-primary card-outline mb-4">
+                <div class="card-header"><h3 class="card-title">Appointments &middot; last 30 days</h3></div>
+                <div class="card-body">
+                    <div id="appointments-message" class="text-secondary text-center py-5">Loading...</div>
+                    <canvas id="appointments-chart" height="110" class="d-none"></canvas>
+                </div>
             </div>
-            <div class="card-body">
-                <div class="chart-area">
-                    <canvas id="myAreaChart"></canvas>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card card-info card-outline mb-4">
+                <div class="card-header"><h3 class="card-title">Most requested specializations</h3></div>
+                <div class="card-body">
+                    <div id="specializations-message" class="text-secondary text-center py-5">Loading...</div>
+                    <canvas id="specializations-chart" class="d-none"></canvas>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Pie Chart -->
-    <div class="col-xl-4 col-lg-5">
-        <div class="card shadow mb-4">
-            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                <h6 class="m-0 font-weight-bold text-primary">Appointments by Specialization</h6>
-            </div>
-            <div class="card-body">
-                <div class="chart-pie pt-4 pb-2">
-                    <canvas id="myPieChart"></canvas>
-                </div>
-                <div class="mt-4 text-center small">
-                    <span class="mr-2">
-                        <i class="fas fa-circle text-primary"></i> Cardiology
-                    </span>
-                    <span class="mr-2">
-                        <i class="fas fa-circle text-success"></i> Dermatology
-                    </span>
-                    <span class="mr-2">
-                        <i class="fas fa-circle text-info"></i> Neurology
-                    </span>
+    <div class="row">
+        <div class="col-12">
+            <div class="card card-success card-outline mb-4">
+                <div class="card-header"><h3 class="card-title">Revenue &middot; last 6 months <span class="text-secondary fs-7">(Completed appointments)</span></h3></div>
+                <div class="card-body">
+                    <div id="revenue-message" class="text-secondary text-center py-5">Loading...</div>
+                    <canvas id="revenue-chart" height="80" class="d-none"></canvas>
                 </div>
             </div>
         </div>
     </div>
+
 </div>
 
 @section Scripts {
-    <!-- Page level plugins -->
-    <script src="~/vendor/chart.js/Chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 
-    <!-- Page level custom scripts -->
-    <script src="~/js/demo/chart-area-demo.js"></script>
-    <script src="~/js/demo/chart-pie-demo.js"></script>
+    <script>
+        (async function() {
+            const url = document.getElementById('charts').dataset.url;
+
+            // Chart.js draws on a canvas, so it doesn't follow the AdminLTE dark mode by itself:
+            // pick readable colours from the theme that is active when the page loads.
+            const dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+            Chart.defaults.color = dark ? '#adb5bd' : '#495057';
+            Chart.defaults.borderColor = dark ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.08)';
+
+            const palette = ['#0d6efd', '#198754', '#ffc107', '#dc3545', '#0dcaf0', '#6f42c1'];
+
+            // Show the canvas, hide the "Loading..." text (or show a message instead of an empty chart)
+            function show(name, hasData, emptyText) {
+                const message = document.getElementById(name + '-message');
+                const canvas = document.getElementById(name + '-chart');
+                if (hasData) {
+                    message.classList.add('d-none');
+                    canvas.classList.remove('d-none');
+                } else {
+                    message.textContent = emptyText;
+                }
+                return hasData;
+            }
+
+            let data;
+            try {
+                const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) throw new Error('Request failed');
+                data = await response.json();
+            } catch (e) {
+                ['appointments', 'specializations', 'revenue'].forEach(function(name) {
+                    document.getElementById(name + '-message').textContent = 'Could not load the chart. Please refresh the page.';
+                });
+                return;
+            }
+
+            // 1) Appointments per day (line)
+            if (show('appointments', true)) {
+                new Chart(document.getElementById('appointments-chart'), {
+                    type: 'line',
+                    data: {
+                        labels: data.appointments.labels,
+                        datasets: [{
+                            label: 'Appointments',
+                            data: data.appointments.values,
+                            borderColor: palette[0],
+                            backgroundColor: 'rgba(13,110,253,.15)',
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 2
+                        }]
+                    },
+                    options: {
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                });
+            }
+
+            // 2) Most requested specializations (doughnut)
+            if (show('specializations', data.specializations.values.length > 0, 'No appointments yet.')) {
+                new Chart(document.getElementById('specializations-chart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: data.specializations.labels,
+                        datasets: [{ data: data.specializations.values, backgroundColor: palette, borderWidth: 0 }]
+                    },
+                    options: { plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+
+            // 3) Revenue per month (bar)
+            if (show('revenue', true)) {
+                new Chart(document.getElementById('revenue-chart'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.revenue.labels,
+                        datasets: [{ label: 'Revenue (EGP)', data: data.revenue.values, backgroundColor: palette[1], borderRadius: 4 }]
+                    },
+                    options: {
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { callbacks: { label: function(ctx) { return ctx.parsed.y.toLocaleString('en-US') + ' EGP'; } } }
+                        },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+        })();
+    </script>
 }

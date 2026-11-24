@@ -1,105 +1,99 @@
-﻿@model Appointment
-
+﻿@*
+    Areas/Admin/Views/Appointments/Details.cshtml
+    ------------------------------------------------------------------
+    One appointment: when, who, status, fee. The reason for the visit and the medical record are NOT shown
+    (private between the patient and the doctor).
+*@
+@model AdminAppointmentDetailsVM
+@using System.Globalization
 @{
     ViewData["Title"] = "Appointment Details";
-    Layout = "_AdminLayout";
 }
 
-<!-- Page Heading -->
-<div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0 text-gray-800">Appointment Details</h1>
-    <a asp-area="Admin" asp-controller="Appointments" asp-action="Index" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
-        <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Appointments
-    </a>
-</div>
-
 <div class="row">
-    <div class="col-lg-8">
-        <div class="card shadow mb-4">
-            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                <h6 class="m-0 font-weight-bold text-primary">
-                    <i class="fas fa-calendar-check mr-2"></i> Appointment #@Model.Id
-                </h6>
-                <div>
-                    @switch (Model.Status)
-                    {
-                        case Status.Pending:
-                            <span class="badge badge-warning px-3 py-2">Pending</span>
-                            break;
-                        case Status.Confirmed:
-                            <span class="badge badge-primary px-3 py-2">Confirmed</span>
-                            break;
-                        case Status.Completed:
-                            <span class="badge badge-success px-3 py-2">Completed</span>
-                            break;
-                        case Status.Cancelled:
-                            <span class="badge badge-danger px-3 py-2">Cancelled</span>
-                            break;
-                        case Status.NoShow:
-                            <span class="badge badge-secondary px-3 py-2">No Show</span>
-                            break;
-                    }
-                </div>
+
+    <!-- Appointment -->
+    <div class="col-lg-7">
+        <div class="card card-primary card-outline mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title">Appointment #@Model.Id</h3>
+                <partial name="_StatusBadge" model="Model.Status" />
             </div>
+
             <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Date</dt>
+                    <dd class="col-sm-8">@Model.StartsAt.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)</dd>
 
-                <!-- Patient Info -->
-                 <div class="row mb-3">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Patient Name:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        <i class="fas fa-user-injured fa-sm text-muted mr-1"></i> @Model.Patient?.User.Name
-                    </div>
-                </div> 
-                <hr />
+                    <dt class="col-sm-4">Time</dt>
+                    <dd class="col-sm-8">@Model.StartsAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)</dd>
 
-                <!-- Doctor Info -->
-                 <div class="row mb-3">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Doctor Name:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        <i class="fas fa-user-md fa-sm text-muted mr-1"></i> Dr. @Model.Doctor?.User.Name
-                    </div>
-                </div> 
-                <hr />
+                    <dt class="col-sm-4">Fee</dt>
+                    <dd class="col-sm-8 mb-0">
+                        @Model.Fee.ToString("0.##", CultureInfo.InvariantCulture) EGP
+                        <span class="text-secondary small">(the price when it was booked)</span>
+                    </dd>
+                </dl>
+            </div>
 
-                <!-- Date & Time -->
-                <div class="row mb-3">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Date & Time:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        <i class="fas fa-calendar-alt fa-sm text-primary mr-1"></i> @Model.AppointmentDate.ToString("dd MMMM yyyy") <br />
-                        <i class="fas fa-clock fa-sm text-primary mr-1 mt-2"></i> @Model.AppointmentTime.ToString("hh:mm tt")
-                    </div>
-                </div>
-                <hr />
+            <div class="card-footer d-flex flex-wrap gap-2">
+                <a asp-area="Admin" asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i> Back to appointments
+                </a>
 
-                <!-- Reason For Visit -->
-                <div class="row mb-3">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Reason for Visit:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        @if (!string.IsNullOrEmpty(Model.ReasonForVisit))
-                        {
-                            <p class="mb-0 bg-light p-3 rounded border border-left-primary">@Model.ReasonForVisit</p>
-                        }
-                        else
-                        {
-                            <span class="text-muted font-italic">No reason provided by the patient.</span>
-                        }
-                    </div>
-                </div>
-
-                <!-- Action Buttons -->
-                @if (Model.Status == Status.Pending || Model.Status == Status.Confirmed)
+                @if (Model.CanCancel)
                 {
-                    <hr />
-                    <div class="text-center mt-4 pt-2">
-                        <form asp-area="Admin" asp-controller="Appointments" asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-danger px-4 font-weight-bold shadow-sm" onclick="return confirm('Are you sure you want to cancel this appointment?');">
-                                <i class="fas fa-times-circle mr-1"></i> Cancel Appointment
-                            </button>
-                        </form>
-                    </div>
+                    <form asp-area="Admin" asp-controller="Appointments" asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                          data-confirm="Cancel this appointment? This overrides the patient's 24-hour rule." onsubmit="return confirm(this.dataset.confirm);">
+                        <button type="submit" class="btn btn-outline-danger"><i class="bi bi-x-circle me-1"></i> Cancel appointment</button>
+                    </form>
                 }
-
             </div>
         </div>
     </div>
+
+    <div class="col-lg-5">
+
+        <!-- Patient -->
+        <div class="card card-info card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Patient</h3>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Name</dt>
+                    <dd class="col-sm-8">
+                        <a asp-area="Admin" asp-controller="Patients" asp-action="Details" asp-route-id="@Model.PatientId">@Model.PatientName</a>
+                    </dd>
+
+                    <dt class="col-sm-4">Phone</dt>
+                    <dd class="col-sm-8 mb-0">@(string.IsNullOrWhiteSpace(Model.PatientPhone) ? "—" : Model.PatientPhone)</dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Doctor -->
+        <div class="card card-success card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Doctor</h3>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Name</dt>
+                    <dd class="col-sm-8">
+                        <a asp-area="Admin" asp-controller="Doctors" asp-action="Details" asp-route-id="@Model.DoctorId">@Model.DoctorName</a>
+                    </dd>
+
+                    <dt class="col-sm-4">Specialization</dt>
+                    <dd class="col-sm-8 mb-0">@Model.SpecializationName</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="text-secondary small mb-4">
+            <i class="bi bi-shield-lock me-1"></i> The reason for the visit and the medical record are private between the patient and the doctor.
+        </div>
+
+    </div>
+
 </div>

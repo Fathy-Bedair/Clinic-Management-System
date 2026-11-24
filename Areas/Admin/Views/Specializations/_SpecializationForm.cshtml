@@ -1,0 +1,43 @@
+﻿@*
+    Areas/Admin/Views/Specializations/_SpecializationForm.cshtml
+    The form shared by Create and Edit (Model.Id == 0 means "new").
+    The description is also shown on the specialization cards of the public Home page.
+*@
+@model SpecializationVM
+@{
+    var isNew = Model.Id == 0;
+}
+
+<form asp-area="Admin" asp-controller="Specializations" asp-action="@(isNew ? "Create" : "Edit")" method="post">
+    <input type="hidden" name="Id" value="@Model.Id" />
+
+    <div class="card card-primary card-outline mb-4">
+        <div class="card-header">
+            <h3 class="card-title">@(isNew ? "New Specialization" : "Edit Specialization")</h3>
+        </div>
+
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="Name" class="form-label"></label>
+                <input asp-for="Name" class="form-control" maxlength="100" autocomplete="off" />
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-0">
+                <label asp-for="Description" class="form-label">Description <span class="text-secondary">(optional)</span></label>
+                <textarea asp-for="Description" class="form-control" rows="4" maxlength="500"
+                          placeholder="A short description shown to patients on the home page"></textarea>
+                <span asp-validation-for="Description" class="text-danger small"></span>
+            </div>
+        </div>
+
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check2 me-1"></i> @(isNew ? "Add" : "Save Changes")
+            </button>
+            <a asp-area="Admin" asp-controller="Specializations" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+        </div>
+    </div>
+</form>

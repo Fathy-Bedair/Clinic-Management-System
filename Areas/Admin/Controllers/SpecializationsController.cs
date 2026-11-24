@@ -3,69 +3,194 @@
 namespace Clinic_Management_System.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize(Roles = $"{SD.Super_Admin_Role},{SD.Admin_Role}")]
     public class SpecializationsController : Controller
     {
-        public readonly IRepository<Specialization> _SpecializationRepository;
+        private const int PageSize = 10;
 
-        public SpecializationsController(IRepository<Specialization> specializationRepository)
+        private readonly IRepository<Specialization> _specializationRepository;
+        private readonly IRepository<Doctor> _doctorRepository;
+
+        public SpecializationsController(
+            IRepository<Specialization> specializationRepository,
+            IRepository<Doctor> doctorRepository)
         {
-            _SpecializationRepository = specializationRepository;
+            _specializationRepository = specializationRepository;
+            _doctorRepository = doctorRepository;
         }
 
-        public async Task<IActionResult> Index(CancellationToken cancellationToken)
+        // ------------------------------------------------------------------ Index
+        public async Task<IActionResult> Index(string? search, int page = 1, CancellationToken cancellationToken = default)
         {
-            var specializations = await _SpecializationRepository.GetAsync(tracked: false, cancellationToken: cancellationToken);
-            return View(specializations);
+            var term = search?.Trim() ?? string.Empty;
+
+            var specializations = (await _specializationRepository.GetAsync(
+                s => term == "" || s.Name.Contains(term),
+                orderBy: query => query.OrderBy(s => s.Name),
+                tracked: false,
+                cancellationToken: cancellationToken)).ToList();
+
+            var doctorCounts = (await _doctorRepository.GetAsync(tracked: false, cancellationToken: cancellationToken))
+                .GroupBy(d => d.SpecializationId)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var totalPages = Math.Max(1, (int)Math.Ceiling(specializations.Count / (double)PageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            var model = new AdminSpecializationsIndexVM
+            {
+                Search = term == "" ? null : term,
+                Page = page,
+                TotalPages = totalPages,
+                TotalCount = specializations.Count,
+                Items = specializations.Skip((page - 1) * PageSize).Take(PageSize)
+                    .Select(s => new SpecializationListItemVM
+                    {
+                        Id = s.Id,
+                        Name = s.Name,
+                        Description = s.Description,
+                        DoctorsCount = doctorCounts.GetValueOrDefault(s.Id)
+                    })
+                    .ToList()
+            };
+
+            return View(model);
         }
 
+        // ------------------------------------------------------------------ Create
         [HttpGet]
         public IActionResult Create()
         {
-            return View();
+            return View(new SpecializationVM());
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create(Specialization specialization, CancellationToken cancellationToken)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(SpecializationVM model, CancellationToken cancellationToken)
         {
+            await ValidateUniqueNameAsync(model, excludeId: null, cancellationToken);
+
             if (!ModelState.IsValid)
+                return View(model);
+            try
             {
-                return View(specialization);
+                await _specializationRepository.AddAsync(new Specialization
+                {
+                    Name = model.Name.Trim(),
+                    Description = Clean(model.Description)
+                }, cancellationToken);
+                await _specializationRepository.CommitAsync(cancellationToken);
             }
-            await _SpecializationRepository.AddAsync(specialization, cancellationToken);
-            await _SpecializationRepository.CommitAsync(cancellationToken);
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(nameof(model.Name), "A specialization with this name already exists.");
+                return View(model);
+            }
+
+            TempData["success-notification"] = "The specialization has been added.";
             return RedirectToAction(nameof(Index));
         }
 
+        // ------------------------------------------------------------------ Edit
         [HttpGet]
         public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
         {
-            var specialization = await _SpecializationRepository.GetOneAsync(s => s.Id == id, tracked: false, cancellationToken: cancellationToken);
-            return View(specialization);
+            var specialization = await _specializationRepository.GetOneAsync(s => s.Id == id, tracked: false, cancellationToken: cancellationToken);
+            if (specialization is null)
+                return NotFound();
+
+            return View(new SpecializationVM
+            {
+                Id = specialization.Id,
+                Name = specialization.Name,
+                Description = specialization.Description
+            });
         }
 
         [HttpPost]
-        public async Task<IActionResult> Edit(Specialization specialization, CancellationToken cancellationToken)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(SpecializationVM model, CancellationToken cancellationToken)
         {
-            if(!ModelState.IsValid)
-            {
-                return View(specialization);
-            }
-            _SpecializationRepository.Update(specialization);
-            await _SpecializationRepository.CommitAsync(cancellationToken);
+            var specialization = await _specializationRepository.GetOneAsync(s => s.Id == model.Id, tracked: true, cancellationToken: cancellationToken);
+            if (specialization is null)
+                return NotFound();
 
+            await ValidateUniqueNameAsync(model, excludeId: model.Id, cancellationToken);
+            if (!ModelState.IsValid)
+                return View(model);
+
+            specialization.Name = model.Name.Trim();
+            specialization.Description = Clean(model.Description);
+
+            try
+            {
+                await _specializationRepository.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(nameof(model.Name), "A specialization with this name already exists.");
+                return View(model);
+            }
+
+            TempData["success-notification"] = "The specialization has been updated.";
             return RedirectToAction(nameof(Index));
         }
 
+        // ------------------------------------------------------------------ Delete
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
-            var specialization = await _SpecializationRepository.GetOneAsync(s => s.Id == id, cancellationToken: cancellationToken);
-            if (specialization is not null)
+            var specialization = await _specializationRepository.GetOneAsync(s => s.Id == id, tracked: true, cancellationToken: cancellationToken);
+            if (specialization is null)
+                return NotFound();
+
+            var doctorsCount = (await _doctorRepository.GetAsync(
+                d => d.SpecializationId == id,
+                tracked: false,
+                cancellationToken: cancellationToken)).Count();
+
+            if (doctorsCount > 0)
             {
-                _SpecializationRepository.Delete(specialization);
-                await _SpecializationRepository.CommitAsync(cancellationToken);
+                TempData["error-notification"] =
+                    $"\"{specialization.Name}\" can't be deleted: {doctorsCount} doctor{(doctorsCount == 1 ? " belongs" : "s belong")} to it " +
+                    "(inactive doctors count too). Move them to another specialization first.";
+                return RedirectToAction(nameof(Index));
             }
+
+            _specializationRepository.Delete(specialization);
+
+            try
+            {
+                await _specializationRepository.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                TempData["error-notification"] = "The specialization is in use and can't be deleted.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            TempData["success-notification"] = "The specialization has been deleted.";
             return RedirectToAction(nameof(Index));
         }
 
+
+        // ------------------------------------------------------------------ helpers
+        private async Task ValidateUniqueNameAsync(SpecializationVM model, int? excludeId, CancellationToken cancellationToken)
+        {
+            var name = model.Name?.Trim();
+            if (string.IsNullOrEmpty(name))
+                return;
+
+            var duplicates = await _specializationRepository.GetAsync(
+                s => s.Name == name && (excludeId == null || s.Id != excludeId),
+                tracked: false,
+                cancellationToken: cancellationToken);
+
+            if (duplicates.Any())
+                ModelState.AddModelError(nameof(model.Name), "A specialization with this name already exists.");
+        }
+
+        private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 }

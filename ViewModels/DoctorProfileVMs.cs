@@ -1,4 +1,6 @@
-﻿namespace Clinic_Management_System.ViewModels
+﻿using Clinic_Management_System.Validations;
+
+namespace Clinic_Management_System.ViewModels
 {
     public class EditDoctorProfileVM
     {
@@ -18,7 +20,7 @@
         public string Name { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Please enter your phone number.")]
-        [Phone(ErrorMessage = "Please enter a valid phone number.")]
+        [ValidEgyptianPhone]
         [Display(Name = "Phone Number")]
         public string PhoneNumber { get; set; } = string.Empty;
 

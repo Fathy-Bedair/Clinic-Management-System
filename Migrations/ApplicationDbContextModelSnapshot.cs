@@ -147,6 +147,10 @@ namespace Clinic_Management_System.Migrations
                     b.Property<int>("DoctorId")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("Fee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("PatientId")
                         .HasColumnType("int");
 

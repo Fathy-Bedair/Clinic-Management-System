@@ -1,0 +1,31 @@
+﻿@*
+    Areas/Public/Views/Account/VerifyOtp.cshtml   (step 2 of 3: the code)
+    The page says "if an account exists" on purpose: it looks the same for emails that are not registered.
+*@
+@model VerifyOtpVM
+@{
+    ViewData["Title"] = "Check your email";
+    ViewData["Subtitle"] = "If an account exists for this email, we sent a 6-digit code. It is valid for 10 minutes.";
+}
+
+<form asp-area="Public" asp-controller="Account" asp-action="VerifyOtp" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+    <input asp-for="Email" type="hidden" />
+
+    <div class="mb-4">
+        <label asp-for="Code" class="form-label"></label>
+        <input asp-for="Code" class="form-control text-center" style="letter-spacing: 0.5rem; font-size: 1.5rem;"
+               inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="••••••" autofocus />
+        <span asp-validation-for="Code" class="text-danger small"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Verify code</button>
+</form>
+
+<div class="text-center mt-4 small">
+    Didn't get it? <a asp-area="Public" asp-controller="Account" asp-action="ForgotPassword">Send a new code</a>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

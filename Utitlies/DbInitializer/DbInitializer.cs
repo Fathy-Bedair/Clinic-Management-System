@@ -26,6 +26,10 @@ namespace Clinic_Management_System.Utitlies.DbInitializer
                     _context.Database.Migrate();
 
                 // Seed roles
+                if (!_roleManager.RoleExistsAsync(SD.Super_Admin_Role).GetAwaiter().GetResult())
+                {
+                    _roleManager.CreateAsync(new IdentityRole(SD.Super_Admin_Role)).GetAwaiter().GetResult();
+                }
                 if (!_roleManager.RoleExistsAsync(SD.Admin_Role).Result)
                 {
                     _roleManager.CreateAsync(new IdentityRole(SD.Admin_Role)).GetAwaiter().GetResult();
@@ -39,12 +43,12 @@ namespace Clinic_Management_System.Utitlies.DbInitializer
                     _roleManager.CreateAsync(new IdentityRole(SD.Patient_Role)).GetAwaiter().GetResult();
                 }
                 // Seed a super admin user
-                if (_userManager.FindByEmailAsync("superadmin@gamil.com").Result == null)
+                if (_userManager.FindByEmailAsync("superadmin@gmail.com").Result == null)
                 {
                     var superAdmin = new ApplicationUser
                     {
                         UserName = "SuperAdmin",
-                        Email = "superadmin@gamil.com",
+                        Email = "superadmin@gmail.com",
                         EmailConfirmed = true
                     };
                     _userManager.CreateAsync(superAdmin, "SuperAdmin@123").GetAwaiter().GetResult();

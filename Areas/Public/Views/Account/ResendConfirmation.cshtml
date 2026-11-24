@@ -1,0 +1,29 @@
+﻿@*
+    Areas/Public/Views/Account/ResendConfirmation.cshtml
+    The answer is the same whether or not the email exists (see the controller).
+*@
+@model ResendConfirmationVM
+@{
+    ViewData["Title"] = "Resend confirmation email";
+    ViewData["Subtitle"] = "Enter the email you registered with and we'll send you a new confirmation link.";
+}
+
+<form asp-area="Public" asp-controller="Account" asp-action="ResendConfirmation" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <div class="mb-4">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" type="email" class="form-control" placeholder="you@example.com" autocomplete="email" autofocus />
+        <span asp-validation-for="Email" class="text-danger small"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Send confirmation link</button>
+</form>
+
+<div class="text-center mt-4 small">
+    <a asp-area="Public" asp-controller="Account" asp-action="Login">Back to sign in</a>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

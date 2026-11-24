@@ -117,7 +117,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
 
             if (doctorId.HasValue)
             {
-                var doctor = await _doctorRepository.GetOneAsync(d => d.Id == doctorId.Value, tracked: false, cancellationToken: cancellationToken);
+                var doctor = await _doctorRepository.GetOneAsync(d => d.Id == doctorId.Value && d.User.IsActive, tracked: false, cancellationToken: cancellationToken);
                 if (doctor is not null)
                 {
                     bookAppointmentVM.DoctorId = doctor.Id;
@@ -133,7 +133,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
         public async Task<IActionResult> GetDoctors(int specializationId, CancellationToken cancellationToken)
         {
             var doctors = await _doctorRepository.GetAsync(
-                d => d.SpecializationId == specializationId,
+                d => d.SpecializationId == specializationId && d.User.IsActive,
                 include: q => q.Include(d => d.User),
                 orderBy: q => q.OrderBy(d => d.User.Name),
                 tracked: false,
@@ -145,7 +145,8 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAvailableSlots(int doctorId, DateOnly date, CancellationToken cancellationToken)
         {
-            if (!AppointmentRules.IsBookableDate(date))
+            var doctor = await _doctorRepository.GetOneAsync(d => d.Id == doctorId && d.User.IsActive, tracked: false, cancellationToken: cancellationToken);
+            if (doctor is null || !AppointmentRules.IsBookableDate(date))
                 return Json(Array.Empty<object>());
 
             var slots = await _appointmentService.GetAvailableSlotsAsync(doctorId, date, cancellationToken);
@@ -177,7 +178,16 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
                 }
             }
 
-            if (!ModelState.IsValid)
+            var doctor = await _doctorRepository.GetOneAsync(
+                d => d.Id == bookAppointmentVM.DoctorId!.Value && d.User.IsActive, tracked: false, cancellationToken: cancellationToken);
+            if (doctor is null)
+            {
+                ModelState.AddModelError(nameof(bookAppointmentVM.DoctorId), "This doctor is not available for booking.");
+                await PopulateSpecializationsAsync(bookAppointmentVM, cancellationToken);
+                return View(bookAppointmentVM);
+            }
+
+                if (!ModelState.IsValid)
             {
                 await PopulateSpecializationsAsync(bookAppointmentVM, cancellationToken);
                 return View(bookAppointmentVM);
@@ -194,7 +204,8 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
                 AppointmentDate = bookAppointmentVM.Date!.Value,
                 AppointmentTime = bookAppointmentVM.Time!.Value,
                 Status = Status.Pending,
-                ReasonForVisit = string.IsNullOrWhiteSpace(bookAppointmentVM.ReasonForVisit) ? null : bookAppointmentVM.ReasonForVisit.Trim()
+                ReasonForVisit = string.IsNullOrWhiteSpace(bookAppointmentVM.ReasonForVisit) ? null : bookAppointmentVM.ReasonForVisit.Trim(),
+                Fee = doctor.ConsultationFee
             };
 
             try
@@ -212,9 +223,35 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
             TempData["success-notification"] = "Your appointment has been booked. The clinic will confirm it soon.";
             return RedirectToAction(nameof(Details), new { id = appointment.Id });
         }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
+        {
+            // tracked: true because we modify the entity. Same ownership check as Details.
+            var appointment = await _appointmentRepository.GetOneAsync(
+                a => a.Id == id && a.Patient.UserId == CurrentUserId,
+                tracked: true,
+                cancellationToken: cancellationToken);
 
+            if (appointment is null)
+                return NotFound();
 
-        
+            if (!AppointmentRules.CanCancel(appointment))
+            {
+                TempData["error-notification"] =
+                    $"This appointment can't be cancelled. Cancellation is only allowed up to {AppointmentRules.CancellationWindowHours} hours before the visit.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            // We never delete the row: the admin needs it for the statistics
+            appointment.Status = Status.Cancelled;
+            await _appointmentRepository.CommitAsync(cancellationToken);
+
+            TempData["success-notification"] = "Your appointment has been cancelled.";
+            return RedirectToAction(nameof(Index), new { filter = "cancelled" });
+        }
+
+        // ------------------------------------------------------------------ helpers
         private async Task PopulateSpecializationsAsync(BookAppointmentVM bookAppointmentVM, CancellationToken cancellationToken)
         {
             var specializations = await _specializationRepository.GetAsync(

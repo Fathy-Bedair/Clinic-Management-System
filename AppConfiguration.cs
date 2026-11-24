@@ -1,4 +1,5 @@
-﻿using Clinic_Management_System.Services;
+﻿using Clinic_Management_System.Options;
+using Clinic_Management_System.Services;
 using Clinic_Management_System.Utitlies;
 using Clinic_Management_System.Utitlies.DbInitializer;
 using Microsoft.AspNetCore.Identity;
@@ -40,12 +41,17 @@ namespace Clinic_Management_System
             {
                 option.User.RequireUniqueEmail = true;
                 option.Password.RequiredLength = 8;
-                option.SignIn.RequireConfirmedEmail = true; 
+                option.SignIn.RequireConfirmedEmail = true;
+                option.Lockout.MaxFailedAccessAttempts = 5;
+                option.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
                 .AddEntityFrameworkStores<ApplicationDbContext>()
                 .AddDefaultTokenProviders();
 
+            services.Configure<SecurityStampValidatorOptions>(options =>
+            options.ValidationInterval = TimeSpan.FromMinutes(2));
 
+            services.Configure<ClinicInfo>(configuration.GetSection(ClinicInfo.SectionName));
         }
     }
 }

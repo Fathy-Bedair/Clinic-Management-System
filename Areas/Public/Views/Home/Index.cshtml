@@ -1,56 +1,51 @@
 ﻿@*
     Areas/Public/Views/Home/Index.cshtml
     ------------------------------------------------------------------
-    Home page per the project scope:
-      Hero + "Book now" button  ->  About the clinic  ->  Available specializations  ->  closing CTA
-
-    Data: HomeController.Index loads the specializations from the database.
+    Home: Hero (with "Book appointment") -> About the clinic -> Specializations (from the database) -> closing call to action.
+    The page-title banner is hidden: the Hero is the page's heading.
 *@
-@model List<Specialization>
+@model HomeIndexVM
 @{
-    ViewData["Title"] = "Home";
-    ViewData["MetaDescription"] = "Find the right doctor and book your appointment online.";
-    ViewData["BodyClass"] = "index-page";
-    ViewData["HidePageTitle"] = true;   // Home has its own Hero instead of the page-title banner
+    var clinic = ClinicOptions.Value;
 
-    // Decorative only (no icon column needed in the database) - icons repeat in order
+    ViewData["Title"] = clinic.Name;   // the browser title is just the clinic name on the home page
+    ViewData["MetaDescription"] = "Find the right doctor, see the available times and book your appointment online.";
+    ViewData["BodyClass"] = "index-page";
+    ViewData["HidePageTitle"] = true;
+
+    // Decorative only (no icon column in the database): the icons repeat in order
     var icons = new[] { "bi-heart-pulse", "bi-activity", "bi-shield-plus", "bi-people", "bi-capsule", "bi-bandaid" };
 }
 
-<!-- Hero Section -->
+<!-- Hero -->
 <section id="hero" class="hero section">
-
     <div class="container" data-aos="fade-up" data-aos-delay="100">
-
         <div class="row align-items-center">
+
             <div class="col-lg-6">
                 <div class="hero-content">
-
                     <h1 data-aos="fade-right" data-aos-delay="300">
                         Excellence in <span class="highlight">Healthcare</span> With Compassionate Care
                     </h1>
 
                     <p class="hero-description" data-aos="fade-right" data-aos-delay="400">
-                        Browse our doctors, choose a time that suits you, and book your appointment online in just a few
-                        steps.
+                        Browse our doctors, choose a time that suits you, and book your appointment online in just a few steps.
                     </p>
 
                     <div class="hero-actions" data-aos="fade-right" data-aos-delay="600">
-                        @* [Authorize] on Patient/Appointments/Create sends guests to Login?returnUrl=... automatically *@
+                        @* [Authorize] on Patients/Appointments/Create sends visitors to Login?returnUrl=... automatically *@
                         <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" class="btn btn-primary">Book Appointment</a>
                         <a asp-area="Public" asp-controller="Doctors" asp-action="Index" class="btn btn-outline">
-                            <i class="bi bi-search me-2"></i>
-                            Find a Doctor
+                            <i class="bi bi-search me-2"></i>Find a Doctor
                         </a>
                     </div>
-
                 </div>
             </div>
 
             <div class="col-lg-6">
                 <div class="hero-visual" data-aos="fade-left" data-aos-delay="400">
                     <div class="main-image">
-                        <img src="~/assets/img/health/staff-10.webp" alt="Our medical team" class="img-fluid">
+                        <img src="~/assets/img/health/staff-10.webp" alt="@clinic.Name medical team" class="img-fluid">
                     </div>
                     <div class="background-elements">
                         <div class="element element-1"></div>
@@ -59,30 +54,27 @@
                     </div>
                 </div>
             </div>
+
         </div>
-
     </div>
+</section>
 
-</section><!-- /Hero Section -->
-<!-- Home About Section -->
+<!-- About the clinic -->
 <section id="home-about" class="home-about section">
-
     <div class="container" data-aos="fade-up" data-aos-delay="100">
-
         <div class="row align-items-center">
+
             <div class="col-lg-6 mb-5 mb-lg-0" data-aos="fade-right" data-aos-delay="200">
                 <div class="about-content">
                     <h2 class="section-heading">Compassionate Care, Made Simple</h2>
                     <p class="lead-text">
-                        Our clinic brings experienced doctors from several specializations together in one
-                        place, so you can get the right care without the hassle.
+                        @clinic.Name brings experienced doctors from several specializations together in one place,
+                        so you can get the right care without the hassle.
                     </p>
-
                     <p>
                         Find the doctor you need, see their available times, and book online. Then follow your appointments,
                         medical records and prescriptions from your own account.
                     </p>
-
                     <div class="cta-section">
                         <a asp-area="Public" asp-controller="Home" asp-action="About" class="btn-primary">Learn More About Us</a>
                     </div>
@@ -92,58 +84,54 @@
             <div class="col-lg-6" data-aos="fade-left" data-aos-delay="300">
                 <div class="about-visual">
                     <div class="main-image">
-                        <img src="~/assets/img/health/facilities-9.webp" alt="Our clinic" class="img-fluid">
+                        <img src="~/assets/img/health/facilities-9.webp" alt="Inside @clinic.Name" class="img-fluid">
                     </div>
                 </div>
             </div>
+
+        </div>
+    </div>
+</section>
+
+<!-- Specializations: the section is skipped entirely until the admin adds the first one.
+     The class name "featured-departments" is kept because the template's CSS is scoped to it. -->
+@if (Model.Specializations.Count > 0)
+{
+    <section id="specializations" class="featured-departments section">
+
+        <div class="container section-title" data-aos="fade-up">
+            <h2>Our Specializations</h2>
+            <p>Choose a specialization to see its doctors</p>
         </div>
 
-    </div>
-
-</section><!-- /Home About Section -->
-<!-- Specializations Section (class name kept as "featured-departments" because the template CSS is scoped to it) -->
-<section id="specializations" class="featured-departments section">
-
-    <!-- Section Title -->
-    <div class="container section-title" data-aos="fade-up">
-        <h2>Our Specializations</h2>
-        <p>Choose a specialization to see its doctors</p>
-    </div><!-- End Section Title -->
-
-    <div class="container" data-aos="fade-up" data-aos-delay="100">
-
-        <div class="row g-4 justify-content-center">
-            @if (Model.Count == 0)
-            {
-                <p class="col-12 text-center text-muted">No specializations available yet.</p>
-            }
-            @for (var i = 0; i < Model.Count; i++)
-            {
-                var s = Model[i];
-                <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="@((i % 3 + 1) * 100)">
-                    <div class="department-highlight">
-                        <div class="highlight-icon">
-                            <i class="bi @icons[i % icons.Length]"></i>
+        <div class="container" data-aos="fade-up" data-aos-delay="100">
+            <div class="row g-4 justify-content-center">
+                @for (var i = 0; i < Model.Specializations.Count; i++)
+                {
+                    var s = Model.Specializations[i];
+                    <div class="col-lg-4 col-md-6" data-aos="fade-up" data-aos-delay="@((i % 3 + 1) * 100)">
+                        <div class="department-highlight">
+                            <div class="highlight-icon">
+                                <i class="bi @icons[i % icons.Length]"></i>
+                            </div>
+                            <h4>@s.Name</h4>
+                            @if (!string.IsNullOrWhiteSpace(s.Description))
+                            {
+                                <p>@s.Description</p>
+                            }
+                            <a asp-area="Public" asp-controller="Doctors" asp-action="Index" asp-route-specializationId="@s.Id" class="highlight-cta">Find Doctors</a>
                         </div>
-                        <h4>@s.Name</h4>
-                        @if (!string.IsNullOrWhiteSpace(s.Description))
-                        {
-                            <p>@s.Description</p>
-                        }
-                        <a asp-area="Public" asp-controller="Doctors" asp-action="Index" asp-route-specializationId="@s.Id" class="highlight-cta">Find Doctors</a>
                     </div>
-                </div><!-- End Specialization Card -->
-            }
+                }
+            </div>
         </div>
 
-    </div>
+    </section>
+}
 
-</section><!-- /Specializations Section -->
-<!-- Call To Action Section -->
+<!-- Closing call to action -->
 <section id="call-to-action" class="call-to-action section light-background">
-
     <div class="container" data-aos="fade-up" data-aos-delay="100">
-
         <div class="hero-content">
             <div class="row align-items-center">
 
@@ -173,7 +161,5 @@
 
             </div>
         </div>
-
     </div>
-
-</section><!-- /Call To Action Section -->
+</section>

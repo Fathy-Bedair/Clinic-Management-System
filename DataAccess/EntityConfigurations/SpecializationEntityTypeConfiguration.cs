@@ -8,6 +8,7 @@ namespace Clinic_Management_System.DataAccess.EntityConfigurations
         {
             builder.HasKey(s => s.Id);
             builder.Property(s => s.Name).IsRequired().HasColumnType("nvarchar(100)");
+            builder.HasIndex(s => s.Name).IsUnique();
             builder.Property(s => s.Description).HasColumnType("nvarchar(500)");
         }
     }

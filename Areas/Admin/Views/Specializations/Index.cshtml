@@ -1,75 +1,107 @@
-﻿@model IEnumerable<Specialization>
+﻿@*
+    Areas/Admin/Views/Specializations/Index.cshtml
+    ------------------------------------------------------------------
+    All specializations: search by name, pagination, how many doctors use each one.
+    Delete is disabled while doctors are linked (the controller enforces the same rule on the server).
+*@
+@model AdminSpecializationsIndexVM
 @{
-    ViewData["Title"] = "Manage Specializations";
-    Layout = "_AdminLayout";
+    ViewData["Title"] = "Specializations";
 }
 
-<!-- Page Heading -->
-<div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0 text-gray-800">Specializations</h1>
-    <a asp-area="Admin" asp-controller="Specializations" asp-action="Create" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm">
-        <i class="fas fa-plus fa-sm text-white-50"></i> Add New Specialization
-    </a>
-</div>
+<div class="card card-primary card-outline mb-4">
 
-<!-- DataTales Example -->
-<div class="card shadow mb-4">
-    <div class="card-header py-3">
-        <h6 class="m-0 font-weight-bold text-primary">Specializations List</h6>
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title">Specializations <span class="badge text-bg-secondary ms-1">@Model.TotalCount</span></h3>
+
+        <div class="d-flex flex-wrap gap-2">
+            <form asp-area="Admin" asp-controller="Specializations" asp-action="Index" method="get" class="d-flex gap-2">
+                <input name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Search by name" style="min-width: 200px;" />
+                <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-search"></i></button>
+                @if (!string.IsNullOrEmpty(Model.Search))
+                {
+                    <a asp-area="Admin" asp-controller="Specializations" asp-action="Index" class="btn btn-outline-secondary btn-sm">Clear</a>
+                }
+            </form>
+
+            <a asp-area="Admin" asp-controller="Specializations" asp-action="Create" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i> Add Specialization
+            </a>
+        </div>
     </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Description</th>
-                        <th class="text-center" style="width: 150px;">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model != null && Model.Any())
-                    {
-                        foreach (var item in Model)
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card-body text-center text-secondary py-5">
+            <i class="bi bi-tags fs-1 d-block mb-2"></i>
+            <p class="mb-0">@(string.IsNullOrEmpty(Model.Search) ? "No specializations yet." : "No specializations match your search.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Description</th>
+                            <th class="text-center">Doctors</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model.Items)
                         {
                             <tr>
-                                <td>@item.Name</td>
-                                <td>@item.Description</td>
-                                <td class="text-center">
-                                    <!-- Edit Button -->
-                                    <a asp-area="Admin" asp-controller="Specializations" asp-action="Edit" asp-route-id="@item.Id" class="btn btn-warning btn-circle btn-sm" title="Edit">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
-                                    <!-- Delete Button -->
-                                    <a asp-area="Admin" asp-controller="Specializations" asp-action="Delete" asp-route-id="@item.Id" class="btn btn-danger btn-circle btn-sm" title="Delete">
-                                        <i class="fas fa-trash"></i>
-                                    </a>
+                                <td class="fw-semibold">@s.Name</td>
+                                <td class="text-secondary">
+                                    <div class="text-truncate" style="max-width: 420px;" title="@s.Description">@(string.IsNullOrWhiteSpace(s.Description) ? "—" : s.Description)</div>
+                                </td>
+                                <td class="text-center"><span class="badge @(s.DoctorsCount > 0 ? "text-bg-info" : "text-bg-secondary")">@s.DoctorsCount</span></td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-area="Admin" asp-controller="Specializations" asp-action="Edit" asp-route-id="@s.Id" class="btn btn-outline-primary btn-sm">Edit</a>
+
+                                    @if (s.DoctorsCount == 0)
+                                    {
+                                        <form asp-area="Admin" asp-controller="Specializations" asp-action="Delete" asp-route-id="@s.Id" method="post" class="d-inline"
+                                              data-confirm="Delete the specialization &quot;@s.Name&quot;?" onsubmit="return confirm(this.dataset.confirm);">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span title="@s.DoctorsCount doctor(s) belong to it - move them first" class="d-inline-block">
+                                            <button type="button" class="btn btn-outline-danger btn-sm" disabled>Delete</button>
+                                        </span>
+                                    }
                                 </td>
                             </tr>
                         }
-                    }
-                    else
-                    {
-                        <tr>
-                            <td colspan="3" class="text-center">No specializations found.</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    }
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="card-footer clearfix">
+            <ul class="pagination pagination-sm m-0 float-end">
+                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                    <a class="page-link" asp-area="Admin" asp-controller="Specializations" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">&laquo;</a>
+                </li>
+                @for (var i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")">
+                        <a class="page-link" asp-area="Admin" asp-controller="Specializations" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@i">@i</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-area="Admin" asp-controller="Specializations" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">&raquo;</a>
+                </li>
+            </ul>
+        </div>
+    }
+
 </div>
-
-@section Scripts {
-    <!-- Page level plugins -->
-    <script src="~/vendor/datatables/jquery.dataTables.min.js"></script>
-    <script src="~/vendor/datatables/dataTables.bootstrap4.min.js"></script>
-
-    <!-- Page level custom scripts -->
-    <script>
-        $(document).ready(function() {
-            // تفعيل الـ DataTable على الجدول بتاعنا
-            $('#dataTable').DataTable();
-        });
-    </script>
-}

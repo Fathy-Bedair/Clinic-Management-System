@@ -1,156 +1,192 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿using Clinic_Management_System.Options;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using System.Security.Cryptography;
+using System.Text.Encodings.Web;
 
 namespace Clinic_Management_System.Areas.Public.Controllers
 {
     [Area("Public")]
     public class AccountController : Controller
     {
+        private const int OtpValidMinutes = 10;
+        private const int MaxOtpRequestsPerDay = 3;
+
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IEmailSender _emailSender;
         private readonly IRepository<Patient> _patientRepository;
-        private readonly IRepository<ApplicationUserOTP> _applicationUserOTPRepository;
+        private readonly IRepository<ApplicationUserOTP> _otpRepository;
+        private readonly ApplicationDbContext _context;
+        private readonly ClinicInfo _clinic;
+        private readonly ILogger<AccountController> _logger;
 
-        public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, IEmailSender emailSender, IRepository<Patient> patientRepository, IRepository<ApplicationUserOTP> applicationUserOTPRepository)
+        public AccountController(
+            UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
+            IEmailSender emailSender,
+            IRepository<Patient> patientRepository,
+            IRepository<ApplicationUserOTP> otpRepository,
+            ApplicationDbContext context,
+            IOptions<ClinicInfo> clinic,
+            ILogger<AccountController> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _emailSender = emailSender;
             _patientRepository = patientRepository;
-            _applicationUserOTPRepository = applicationUserOTPRepository;
+            _otpRepository = otpRepository;
+            _context = context;
+            _clinic = clinic.Value;
+            _logger = logger;
         }
 
+        // ------------------------------------------------------------------ Register
         [HttpGet]
         public IActionResult Register()
         {
-            if(User.Identity!.IsAuthenticated)
-            {
-            //ADD toster notification
+            if (User.Identity?.IsAuthenticated == true)
                 return RedirectToAction("Index", "Home");
-            }
-            return View();
+
+            return View(new SignUpVM());
         }
         [HttpPost]
-        public async Task<IActionResult> Register(RegisterPatientVM registerPatientVM, CancellationToken cancellationToken)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(SignUpVM model, CancellationToken cancellationToken)
         {
+            if (model.DateOfBirth > DateOnly.FromDateTime(DateTime.Today))
+                ModelState.AddModelError(nameof(model.DateOfBirth), "Date of birth can't be in the future.");
+
             if (!ModelState.IsValid)
-            {
-                return View(registerPatientVM);
-            }
+                return View(model);
 
-            var user = new ApplicationUser
+            var email = model.Email.Trim();
+            ApplicationUser user;
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
             {
-                UserName = registerPatientVM.Email,
-                Email = registerPatientVM.Email,
-                Name = registerPatientVM.Name,
-                PhoneNumber = registerPatientVM.PhoneNumber,
-                IsActive = true,
-            };
-            var result = await _userManager.CreateAsync(user, registerPatientVM.Password);
-
-            if (!result.Succeeded)
-            {
-                foreach (var item in result.Errors)
+                user = new ApplicationUser
                 {
-                    ModelState.AddModelError(string.Empty, item.Description);
+                    UserName = email,
+                    Email = email,
+                    Name = model.Name.Trim(),
+                    PhoneNumber = model.PhoneNumber.Trim(),
+                    IsActive = true
+                };
+
+                var created = await _userManager.CreateAsync(user, model.Password);
+                if (!created.Succeeded)
+                {
+                    AddErrors(created);
+                    return View(model);
                 }
-                return View(registerPatientVM);
+
+                var addToRoleResult = await _userManager.AddToRoleAsync(user, SD.Patient_Role);
+                if (!addToRoleResult.Succeeded)
+                {
+                    AddErrors(addToRoleResult);
+                    return View(model);
+                }
+
+                await _patientRepository.AddAsync(new Patient
+                {
+                    UserId = user.Id,
+                    DateOfBirth = model.DateOfBirth,
+                    Gender = model.Gender,
+                    BloodType = model.BloodType
+                }, cancellationToken);
+                await _patientRepository.CommitAsync(cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
             }
-            // Send email confirmation link
-            var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-            var link = Url.Action(nameof(ConfirmEmail), "Account", new { area = "Public", token, userId = user.Id }, Request.Scheme);
-            await _emailSender.SendEmailAsync(user.Email, $"Hi {user.Name}, welcome to our clinic!", $"<h1>Confirm Your Email By Clicking <a href='{link}'>Here</a></h1>");
 
-            var addToRoleResult = await _userManager.AddToRoleAsync(user, SD.Patient_Role);
-
-            var patient = new Patient
+            try
             {
-                UserId = user.Id,
-                DateOfBirth = registerPatientVM.DateOfBirth,
-                Gender = registerPatientVM.Gender,
-                BloodType = registerPatientVM.BloodType,
-            };
-            await _patientRepository.AddAsync(patient, cancellationToken);
-            await _patientRepository.CommitAsync(cancellationToken);
+                await SendConfirmationEmailAsync(user);
+                TempData["success-notification"] = "Your account has been created. We sent a confirmation link to your email.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Sending the confirmation email failed for a new account.");
+                TempData["error-notification"] = "Your account was created, but we couldn't send the confirmation email. Use \"Resend confirmation email\" below.";
+            }
 
             return RedirectToAction(nameof(Login));
         }
 
+        // ------------------------------------------------------------------ Login 
         [HttpGet]
         public IActionResult Login(string? returnUrl = null)
         {
-            if (User.Identity!.IsAuthenticated)
-            {
-            //ADD toster notification
+            if (User.Identity?.IsAuthenticated == true)
                 return RedirectToAction("Index", "Home");
-            }
 
-            ViewData["ReturnUrl"] = returnUrl;
-            return View();
+            return View(new SignInVM { ReturnUrl = returnUrl });
         }
 
         [HttpPost]
-        public async Task<IActionResult> Login(LoginVM loginVM)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Login(SignInVM model)
         {
             if (!ModelState.IsValid)
+                return View(model);
+
+            var login = model.UserOrEmail.Trim();
+            var user = await _userManager.FindByEmailAsync(login) ?? await _userManager.FindByNameAsync(login);
+
+            if (user is null)
             {
-                return View(loginVM);
+                ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                return View(model);
             }
 
-            var userInput = loginVM.UserOREmail?.Trim();
-            var user = await _userManager.FindByEmailAsync(userInput);
-            if (user == null)
+            var result = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
+
+            if (result.IsLockedOut)
             {
-                user = await _userManager.FindByNameAsync(userInput);
-                if (user == null)
-                {
-                    ModelState.AddModelError(string.Empty, "Invalid login attempt.");
-                    return View(loginVM);
-                }
+                ModelState.AddModelError(string.Empty, "Your account is temporarily locked because of too many failed attempts. Please try again later.");
+                return View(model);
             }
 
-            var result = await _signInManager.PasswordSignInAsync(user, loginVM.Password, loginVM.RememberMe, lockoutOnFailure: true);
+            if (result.IsNotAllowed && !user.EmailConfirmed)
+            {
+                ModelState.AddModelError(string.Empty, "Please confirm your email first. Use \"Resend confirmation email\" if you didn't get the link.");
+                return View(model);
+            }
+
             if (!result.Succeeded)
             {
-                if (result.IsLockedOut)
-                {
-                    ModelState.AddModelError(string.Empty, "Your account is locked out. Please try again later.");
-                    return View(loginVM);
-                }
-                else if (!user.EmailConfirmed)
-                {
-                    ModelState.AddModelError(string.Empty, "Please Confirm Your Email First!!");
-                    return View(loginVM);
-                }
-                else
-                {
-                    ModelState.AddModelError(string.Empty, "Invalid login attempt.");
-                    return View(loginVM);
-                }
+                ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                return View(model);
             }
 
-            if (loginVM.ReturnUrl is not null && Url.IsLocalUrl(loginVM.ReturnUrl))
+            if (!user.EmailConfirmed)
             {
-                return Redirect(loginVM.ReturnUrl);
+                ModelState.AddModelError(string.Empty, "Please confirm your email first. Use \"Resend confirmation email\" if you didn't get the link.");
+                return View(model);
             }
 
-            var roles = await _userManager.GetRolesAsync(user!);
-            if (roles.Contains(SD.Admin_Role))
-                return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+            if (!user.IsActive)
+            {
+                ModelState.AddModelError(string.Empty, "Your account has been deactivated. Please contact the clinic.");
+                return View(model);
+            }
 
-            if (roles.Contains(SD.Doctor_Role))
-                return RedirectToAction("Index", "Dashboard", new { area = "Doctors" });
+            await _signInManager.SignInAsync(user, new AuthenticationProperties { IsPersistent = model.RememberMe });
 
-            return RedirectToAction("Index", "Dashboard", new { area = "Patients" });
+            return await RedirectAfterLoginAsync(user, model.ReturnUrl);
         }
 
-            [HttpPost]
+        // ------------------------------------------------------------------ Login / AccessDenied
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
             await _signInManager.SignOutAsync();
-            return RedirectToAction(nameof(Login));
+            return RedirectToAction("Index", "Home");
         }
 
         [HttpGet]
@@ -159,154 +195,242 @@ namespace Clinic_Management_System.Areas.Public.Controllers
             return View();
         }
 
-        #region Forget Password
+        // ------------------------------------------------------------------ Email confirmation
         [HttpGet]
-        public IActionResult ForgetPassword()
+        public async Task<IActionResult> ConfirmEmail(string? userId, string? token)
         {
-            return View();
+            var user = string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(token)
+                ? null
+                : await _userManager.FindByIdAsync(userId);
+
+            var result = user is null ? null : await _userManager.ConfirmEmailAsync(user, token!);
+
+            if (result is { Succeeded: true })
+                TempData["success-notification"] = "Your email has been confirmed. You can sign in now.";
+            else
+                TempData["error-notification"] = "This confirmation link is invalid or has expired. Request a new one below.";
+
+            return RedirectToAction(nameof(Login));
         }
 
+        [HttpGet]
+        public IActionResult ResendConfirmation()
+        {
+            return View(new ResendConfirmationVM());
+        }
         [HttpPost]
-        public async Task<IActionResult> ForgetPassword(string email)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResendConfirmation(ResendConfirmationVM model)
         {
             if (!ModelState.IsValid)
-                return View(model: email);
+                return View(model);
 
+            var user = await _userManager.FindByEmailAsync(model.Email.Trim());
+
+            if (user is not null && !user.EmailConfirmed && user.IsActive)
+            {
+                try { await SendConfirmationEmailAsync(user); }
+                catch (Exception ex) { _logger.LogError(ex, "Resending the confirmation email failed."); }
+            }
+
+            TempData["success-notification"] = "If this email belongs to an account that isn't confirmed yet, we've sent a new confirmation link.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        // ------------------------------------------------------------------ Forgot password
+
+        #region Forget Password
+        [HttpGet]
+        public IActionResult ForgotPassword()
+        {
+            return View(new ForgotPasswordVM());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordVM model, CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var email = model.Email.Trim();
             var user = await _userManager.FindByEmailAsync(email);
-            if (user is null)
+
+            if (user is not null && user.IsActive)
             {
-                ModelState.AddModelError(string.Empty, "Invalid User Name / Email");
-                return View(model: email);
+                try { await SendResetCodeAsync(user, cancellationToken); }
+                catch (Exception ex) { _logger.LogError(ex, "Sending the password reset code failed."); }
             }
 
-            var userOTPs = await _applicationUserOTPRepository.GetAsync(e => e.ApplicationUserId == user.Id);
-            var totalOTPs = userOTPs.Count(e => (DateTime.UtcNow - e.CreateAt).TotalHours < 24);
-            if (totalOTPs > 3)
-            {
-                ModelState.AddModelError(string.Empty, "Too Many Attemps");
-                return View(model: email);
-            }
-
-            var otp = new Random().Next(1000, 9999).ToString();
-            await _applicationUserOTPRepository.AddAsync(new()
-            {
-                ApplicationUserId = user.Id,
-                CreateAt = DateTime.UtcNow,
-                OTP = otp,
-                ValidTo = DateTime.UtcNow.AddMinutes(10)
-            });
-            await _applicationUserOTPRepository.CommitAsync();
-            await _emailSender.SendEmailAsync(user.Email, $"Hi {user.Name}, welcome to our clinic!", $"<h1>Your OTP is: {otp}</h1>");
-
-            return RedirectToAction(nameof(ValidateOTP), new { userId = user.Id });
+            TempData["otp-email"] = email;
+            return RedirectToAction(nameof(VerifyOtp));
         }
 
         [HttpGet]
-        public IActionResult ValidateOTP(string userId)
+        public IActionResult VerifyOtp()
         {
-            return View(model: userId);
+            if (TempData["otp-email"] is not string email || string.IsNullOrWhiteSpace(email))
+                return RedirectToAction(nameof(ForgotPassword));
+
+            return View(new VerifyOtpVM { Email = email });
         }
 
         [HttpPost]
-        public async Task<IActionResult> ValidateOTP(string userId, string otp)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyOtp(VerifyOtpVM model, CancellationToken cancellationToken)
         {
-            var result = await _applicationUserOTPRepository.GetOneAsync(e => e.ApplicationUserId == userId && e.OTP == otp && e.ValidTo > DateTime.UtcNow);
-            if (result is null)
+            if (!ModelState.IsValid)
+                return View(model);
+
+            const string invalidMessage = "This code is invalid or has expired. Check the code, or request a new one.";
+
+            var user = await _userManager.FindByEmailAsync(model.Email.Trim());
+            if (user is null || !user.IsActive)
             {
-                ModelState.AddModelError(string.Empty, "Invalid OTP");
-                return View(model: userId);
+                ModelState.AddModelError(nameof(model.Code), invalidMessage);
+                return View(model);
             }
 
-            var user = await _userManager.FindByIdAsync(userId);
-            if (user is null)
+            if (await _userManager.IsLockedOutAsync(user))
             {
-                ModelState.AddModelError(string.Empty, "Invalid User");
-                return View(model: userId);
+                ModelState.AddModelError(nameof(model.Code), "Too many attempts. Please try again later.");
+                return View(model);
             }
 
-            return RedirectToAction(nameof(RestPassword), new { userId = user.Id });
-        }
+            var now = DateTime.UtcNow;
+            var validCodes = await _otpRepository.GetAsync(
+                o => o.ApplicationUserId == user.Id && o.ValidTo > now,
+                tracked: true,
+                cancellationToken: cancellationToken);
 
-        [HttpGet]
-        public IActionResult RestPassword(string userId)
-        {
-            return View(new RestPasswordVM { UserId = userId });
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> RestPassword(RestPasswordVM restPasswordVM)
-        {
-            var user = await _userManager.FindByIdAsync(restPasswordVM.UserId);
-            if (user is null)
+            var match = validCodes.FirstOrDefault(o => o.OTP == model.Code);
+            if (match is null)
             {
-                ModelState.AddModelError(string.Empty, "Invalid User");
-                return View(restPasswordVM);
+                await _userManager.AccessFailedAsync(user);
+                ModelState.AddModelError(nameof(model.Code), invalidMessage);
+                return View(model);
             }
+
+            match.ValidTo = now;
+            await _otpRepository.CommitAsync(cancellationToken);
+            await _userManager.ResetAccessFailedCountAsync(user);
 
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            return View("ResetPassword", new ResetPasswordVM { UserId = user.Id, Token = token });
+        }
 
-            var result = await _userManager.ResetPasswordAsync(user, token, restPasswordVM.Password);
-            if (!result.Succeeded)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(ResetPasswordVM model)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var user = await _userManager.FindByIdAsync(model.UserId);
+            if (user is null || !user.IsActive)
             {
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
-                return View(restPasswordVM);
+                TempData["error-notification"] = "We couldn't reset the password. Please start again.";
+                return RedirectToAction(nameof(ForgotPassword));
             }
 
+            var result = await _userManager.ResetPasswordAsync(user, model.Token, model.Password);
+            if (!result.Succeeded)
+            {
+                if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken)))
+                {
+                    TempData["error-notification"] = "This reset session has expired. Please start again.";
+                    return RedirectToAction(nameof(ForgotPassword));
+                }
+                AddErrors(result);
+                return View(model);
+            }
+
+            await _userManager.SetLockoutEndDateAsync(user, null);
+            await _userManager.ResetAccessFailedCountAsync(user);
+
+            TempData["success-notification"] = "Your password has been changed. You can sign in now.";
             return RedirectToAction(nameof(Login));
         }
 
         #endregion
 
 
-        [HttpGet]
-        public IActionResult ResendEmailConfirmation()
+        // ------------------------------------------------------------------ helpers
+        private async Task<IActionResult> RedirectAfterLoginAsync(ApplicationUser user, string? returnUrl)
         {
-            return View();
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                return LocalRedirect(returnUrl);
+
+            var roles = await _userManager.GetRolesAsync(user);
+
+            if (roles.Contains(SD.Super_Admin_Role))
+                return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+
+            if (roles.Contains(SD.Admin_Role))
+                return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+
+            if (roles.Contains(SD.Doctor_Role))
+                return RedirectToAction("Index", "Dashboard", new { area = "Doctors" });
+
+            if (roles.Contains(SD.Patient_Role))
+                return RedirectToAction("Index", "Dashboard", new { area = "Patients" });
+
+            return RedirectToAction("Index", "Home");
         }
-        [HttpPost]
-        public async Task<IActionResult> ResendEmailConfirmation(string email)
+
+        private async Task SendConfirmationEmailAsync(ApplicationUser user)
         {
-            var user = await _userManager.FindByEmailAsync(email);
-            if (user is null)
-            {
-                TempData["error-notification"] = "Invalid Email";
-                return View(email);
-            }
-
-            if(user.EmailConfirmed)
-            {
-                TempData["error-notification"] = "Email Already Confirmed";
-                return View();
-            }
-
             var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-            var link = Url.Action(nameof(ConfirmEmail), "Account", new { area = "Public", token, userId = user.Id }, Request.Scheme);
-            await _emailSender.SendEmailAsync(user.Email, $"Hi {user.Name}, welcome to our clinic!", $"<h1>Confirm Your Email By Clicking <a href='{link}'>Here</a></h1>");
-            TempData["success-notification"] = "Email Confirmation Sent Successfully";
-            return RedirectToAction(nameof(Login));
+            var link = Url.Action(nameof(ConfirmEmail), "Account", new { area = "Public", userId = user.Id, token }, Request.Scheme);
+
+            var encoder = HtmlEncoder.Default;
+            var body =
+                $"<h2>Welcome to {encoder.Encode(_clinic.Name)}, {encoder.Encode(user.Name)}!</h2>" +
+                $"<p>Please confirm your email address by clicking <a href=\"{encoder.Encode(link!)}\">this link</a>.</p>" +
+                "<p>If you didn't create this account, you can ignore this email.</p>";
+
+            await _emailSender.SendEmailAsync(user.Email!, $"{_clinic.Name} - confirm your email", body);
         }
 
-        public async Task<IActionResult> ConfirmEmail(string userId, string token)
+        private async Task SendResetCodeAsync(ApplicationUser user, CancellationToken cancellationToken)
         {
-            var user = await _userManager.FindByIdAsync(userId);
+            var since = DateTime.UtcNow.AddHours(-24);
+            var recent = (await _otpRepository.GetAsync(
+                o => o.ApplicationUserId == user.Id && o.CreateAt > since,
+                tracked: false,
+                cancellationToken: cancellationToken)).Count();
 
-            if (user is null)
+            if (recent >= MaxOtpRequestsPerDay)
             {
-                TempData["error-notification"] = "Invalid User Cred.";
-                return RedirectToAction(nameof(Login));
+                _logger.LogWarning("Too many password reset codes requested for one account.");
+                return;
             }
 
-                var result = await _userManager.ConfirmEmailAsync(user, token);
+            var code = RandomNumberGenerator.GetInt32(100_000, 1_000_000).ToString();
 
-            if (!result.Succeeded)
-                TempData["error-notification"] = "Invalid OR Expired Token";
-            else
-                TempData["success-notification"] = "Confirm Email Successfully";
+            await _otpRepository.AddAsync(new ApplicationUserOTP
+            {
+                ApplicationUserId = user.Id,
+                OTP = code,
+                CreateAt = DateTime.UtcNow,
+                ValidTo = DateTime.UtcNow.AddMinutes(OtpValidMinutes)
+            }, cancellationToken);
+            await _otpRepository.CommitAsync(cancellationToken);
 
-            return RedirectToAction(nameof(Login));
+            var encoder = HtmlEncoder.Default;
+            var body =
+                $"<p>Hi {encoder.Encode(user.Name)},</p>" +
+                $"<p>Your {encoder.Encode(_clinic.Name)} verification code is:</p>" +
+                $"<h1 style=\"letter-spacing: 6px;\">{code}</h1>" +
+                $"<p>It is valid for {OtpValidMinutes} minutes. If you didn't ask for it, you can ignore this email.</p>";
+
+            await _emailSender.SendEmailAsync(user.Email!, $"{_clinic.Name} - your verification code", body);
+        }
+
+        private void AddErrors(IdentityResult result)
+        {
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Description);
         }
     }
 }

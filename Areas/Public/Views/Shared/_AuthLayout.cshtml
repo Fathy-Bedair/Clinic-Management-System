@@ -1,0 +1,176 @@
+﻿@*
+    Areas/Public/Views/Shared/_AuthLayout.cshtml
+    ------------------------------------------------------------------
+    The layout of the ACCOUNT pages: a centered card under the clinic's name, no marketing header / footer.
+    (Login, Register and password reset are application pages, not marketing pages.)
+
+    The heading comes from the view:  ViewData["Title"]  and  ViewData["Subtitle"]  - the view only renders the form.
+    ViewData["Wide"] = true makes the card wider (the Register page).
+    Sections:  @section Scripts { }
+*@
+@{
+    var clinic = ClinicOptions.Value;
+
+    var title = ViewData["Title"]?.ToString() ?? "Account";
+    var subtitle = ViewData["Subtitle"]?.ToString();
+    var wide = ViewData["Wide"] as bool? == true;
+}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@title - @clinic.Name</title>
+
+    @* Account pages should never appear in search results *@
+    <meta name="robots" content="noindex, nofollow">
+
+    <link href="~/assets/img/favicon.png" rel="icon">
+
+    <link href="https://fonts.googleapis.com" rel="preconnect">
+    <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <link href="~/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="~/assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+    <link href="~/assets/css/main.css" rel="stylesheet" asp-append-version="true">
+
+    <style>
+            /* Toasts (see _Notifications): there is no fixed header on these pages */
+            :root {
+                --toast-offset: 20px;
+            }
+
+            .auth-page {
+                min-height: 100vh;
+                background: color-mix(in srgb, var(--accent-color), white 94%);
+            }
+
+            .auth-wrapper {
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 32px 16px;
+            }
+
+            .auth-box {
+                width: 100%;
+                max-width: 460px;
+            }
+
+                .auth-box.wide {
+                    max-width: 760px;
+                }
+
+            .auth-brand {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                margin-bottom: 24px;
+                color: var(--heading-color);
+                font-family: var(--heading-font);
+                font-size: 28px;
+                font-weight: 700;
+                text-decoration: none;
+            }
+
+                .auth-brand i {
+                    color: var(--accent-color);
+                }
+
+            .auth-card {
+                background: var(--surface-color);
+                border-radius: 16px;
+                padding: 36px;
+                box-shadow: 0 10px 40px color-mix(in srgb, var(--default-color), transparent 90%);
+            }
+
+            .auth-title {
+                font-size: 24px;
+                font-weight: 700;
+                margin-bottom: 6px;
+                color: var(--heading-color);
+            }
+
+            .auth-subtitle {
+                color: color-mix(in srgb, var(--default-color), transparent 30%);
+                margin-bottom: 24px;
+            }
+
+            .auth-card .form-label {
+                font-weight: 500;
+                margin-bottom: 6px;
+            }
+
+            .auth-card .form-control,
+            .auth-card .form-select {
+                padding: 0.7rem 0.9rem;
+                border-radius: 8px;
+            }
+
+            /* Same blue as the rest of the template instead of Bootstrap's default blue */
+            .auth-card .btn-primary {
+                --bs-btn-bg: var(--accent-color);
+                --bs-btn-border-color: var(--accent-color);
+                --bs-btn-hover-bg: color-mix(in srgb, var(--accent-color), black 15%);
+                --bs-btn-hover-border-color: color-mix(in srgb, var(--accent-color), black 15%);
+                --bs-btn-active-bg: color-mix(in srgb, var(--accent-color), black 25%);
+                --bs-btn-active-border-color: color-mix(in srgb, var(--accent-color), black 25%);
+                padding: 0.75rem 1rem;
+                font-weight: 600;
+                border-radius: 8px;
+            }
+
+            .auth-footer {
+                text-align: center;
+                margin-top: 20px;
+            }
+
+                .auth-footer a {
+                    text-decoration: none;
+                }
+    </style>
+</head>
+
+<body class="auth-page">
+
+    <div class="auth-wrapper">
+        <div class="auth-box @(wide ? "wide" : "")">
+
+            <a asp-area="Public" asp-controller="Home" asp-action="Index" class="auth-brand">
+                <i class="bi bi-heart-pulse-fill" aria-hidden="true"></i>
+                <span>@clinic.Name</span>
+            </a>
+
+            <div class="auth-card">
+                <h1 class="auth-title">@title</h1>
+                @if (!string.IsNullOrWhiteSpace(subtitle))
+                {
+                    <p class="auth-subtitle">@subtitle</p>
+                }
+
+                @RenderBody()
+            </div>
+
+            <div class="auth-footer">
+                <a asp-area="Public" asp-controller="Home" asp-action="Index"><i class="bi bi-arrow-left me-1"></i>Back to website</a>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="~/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+    @* jQuery + jQuery Validate (via _ValidationScriptsPartial) give the forms client-side validation *@
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+
+    <partial name="_Notifications" />
+
+    @await RenderSectionAsync("Scripts", required: false)
+
+</body>
+
+</html>

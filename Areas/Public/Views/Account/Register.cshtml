@@ -1,119 +1,94 @@
 ﻿@*
     Areas/Public/Views/Account/Register.cshtml
-    ------------------------------------------------------------------
-    Model: RegisterPatientVM
-      Name, Email, PhoneNumber, DateOfBirth, Gender, BloodType, Password, ConfirmPassword
-    ASSUMPTIONS (adjust if different):
-      - Gender and BloodType are enums (options are generated from the property type, so no enum name is hard-coded).
-        If they are strings, replace those two <select> with your own <option> lists.
-      - the VM has ConfirmPassword (with [Compare]). If not, add it or delete that field.
-      - for the date field to refill after a validation error, DateOfBirth should be DateTime / DateOnly.
+    Patients register themselves. Gender / BloodType options come from the enum types of the properties (no enum name hard-coded).
 *@
-@model RegisterPatientVM
+@model SignUpVM
+@using System.Globalization
 @{
-    ViewData["Title"] = "Create Account";
-    ViewData["Subtitle"] = "Register as a patient to book appointments and view your medical records.";
-    ViewData["BodyClass"] = "register-page";
-    ViewData["HidePageTitle"] = true;
+    ViewData["Title"] = "Create your account";
+    ViewData["Subtitle"] = "It only takes a minute. We'll email you a link to confirm your account.";
+    ViewData["Wide"] = true;
 
-    var today = DateTime.Today.ToString("yyyy-MM-dd");
+    var today = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    // <option> list for an enum property, without hard-coding the enum type name
     IEnumerable<SelectListItem> EnumItems(string property) =>
         Html.GetEnumSelectList(ViewData.ModelMetadata.Properties.First(p => p.Name == property).ModelType);
 }
 
-@section Styles {
-    <partial name="_AccountStyles" />
-}
+<form asp-area="Public" asp-controller="Account" asp-action="Register" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-<section id="register" class="contact section">
+    <div class="row">
+        <div class="col-12 mb-3">
+            <label asp-for="Name" class="form-label"></label>
+            <input asp-for="Name" class="form-control" placeholder="Your first and last name" autocomplete="name" autofocus />
+            <span asp-validation-for="Name" class="text-danger small"></span>
+        </div>
 
-    <div class="container" data-aos="fade-up" data-aos-delay="100">
-        <div class="row justify-content-center">
-            <div class="col-lg-8 col-md-10">
-                <div class="contact-form-card">
-                    <h2>Create Your Account</h2>
-                    <p>It only takes a minute. We'll email you a link to confirm your account.</p>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" type="email" class="form-control" placeholder="you@example.com" autocomplete="email" />
+            <span asp-validation-for="Email" class="text-danger small"></span>
+        </div>
 
-                    <form asp-area="Public" asp-controller="Account" asp-action="Register" method="post">
-                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="PhoneNumber" class="form-label"></label>
+            <input asp-for="PhoneNumber" type="tel" class="form-control" placeholder="01XXXXXXXXX" autocomplete="tel" />
+            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+        </div>
 
-                        <div class="row gx-3">
-                            <div class="col-12 mb-3">
-                                <label asp-for="Name" class="form-label">Full Name</label>
-                                <input asp-for="Name" class="form-control" placeholder="Your full name" autocomplete="name" />
-                                <span asp-validation-for="Name" class="text-danger small"></span>
-                            </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="DateOfBirth" class="form-label"></label>
+            <input asp-for="DateOfBirth" type="date" class="form-control" max="@today" autocomplete="bday" />
+            <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
+        </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label asp-for="Email" class="form-label">Email</label>
-                                <input asp-for="Email" type="email" class="form-control" placeholder="you@example.com" autocomplete="email" />
-                                <span asp-validation-for="Email" class="text-danger small"></span>
-                            </div>
+        <div class="col-md-4 mb-3">
+            <label asp-for="Gender" class="form-label"></label>
+            <select asp-for="Gender" asp-items="EnumItems(nameof(SignUpVM.Gender))" class="form-select">
+                <option value="">Select</option>
+            </select>
+            <span asp-validation-for="Gender" class="text-danger small"></span>
+        </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label asp-for="PhoneNumber" class="form-label">Phone Number</label>
-                                <input asp-for="PhoneNumber" type="tel" class="form-control" placeholder="01XXXXXXXXX" autocomplete="tel" />
-                                <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
-                            </div>
+        <div class="col-md-6 mb-4">
+            <label asp-for="BloodType" class="form-label fw-semibold text-secondary">Blood Type <span class="text-danger">*</span></label>
+            <select asp-for="BloodType" class="form-select">
+                <option value="">-- Select Blood Type --</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+            </select>
+            <span asp-validation-for="BloodType" class="text-danger small"></span>
+        </div>
+            </select>
+            <span asp-validation-for="BloodType" class="text-danger small"></span>
+        </div>
 
-                            <div class="col-md-4 mb-3">
-                                <label asp-for="DateOfBirth" class="form-label">Date of Birth</label>
-                                <input asp-for="DateOfBirth" type="date" class="form-control" max="@today" />
-                                <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
-                            </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+            <span asp-validation-for="Password" class="text-danger small"></span>
+        </div>
 
-                            <div class="col-md-4 mb-3">
-                                <label asp-for="Gender" class="form-label">Gender</label>
-                                <select asp-for="Gender" asp-items="EnumItems(nameof(RegisterPatientVM.Gender))" class="form-select">
-                                    <option value="">Select gender</option>
-                                </select>
-                                <span asp-validation-for="Gender" class="text-danger small"></span>
-                            </div>
-
-                            <div class="col-md-6 mb-4">
-                                <label asp-for="BloodType" class="form-label fw-semibold text-secondary">Blood Type <span class="text-danger">*</span></label>
-                                <select asp-for="BloodType" class="form-select">
-                                    <option value="">-- Select Blood Type --</option>
-                                    <option value="A+">A+</option>
-                                    <option value="A-">A-</option>
-                                    <option value="B+">B+</option>
-                                    <option value="B-">B-</option>
-                                    <option value="AB+">AB+</option>
-                                    <option value="AB-">AB-</option>
-                                    <option value="O+">O+</option>
-                                    <option value="O-">O-</option>
-                                </select>
-                                <span asp-validation-for="BloodType" class="text-danger small"></span>
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label asp-for="Password" class="form-label">Password</label>
-                                <input asp-for="Password" type="password" class="form-control" placeholder="Create a password" autocomplete="new-password" />
-                                <span asp-validation-for="Password" class="text-danger small"></span>
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label asp-for="ConfirmPassword" class="form-label">Confirm Password</label>
-                                <input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Repeat your password" autocomplete="new-password" />
-                                <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="btn btn-submit mt-3">Create Account</button>
-                    </form>
-
-                    <div class="text-center mt-4">
-                        Already have an account?
-                        <a asp-area="Public" asp-controller="Account" asp-action="Login">Login</a>
-                    </div>
-                </div>
-            </div>
+        <div class="col-md-6 mb-4">
+            <label asp-for="ConfirmPassword" class="form-label"></label>
+            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+            <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
         </div>
     </div>
 
-</section>
+    <button type="submit" class="btn btn-primary w-100">Create account</button>
+</form>
+
+<div class="text-center mt-4 small">
+    Already have an account? <a asp-area="Public" asp-controller="Account" asp-action="Login">Sign in</a>
+</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

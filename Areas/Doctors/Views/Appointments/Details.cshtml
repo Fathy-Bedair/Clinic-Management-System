@@ -1,0 +1,108 @@
+﻿@*
+    Areas/Doctors/Views/Appointments/Details.cshtml
+    ------------------------------------------------------------------
+    The appointment + the patient's basic data. Only the transitions that are allowed right now get a button
+    (the controller checks them again on every POST).
+*@
+@model DoctorAppointmentDetailsVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "Appointment Details";
+}
+
+<div class="row">
+
+    <!-- Appointment -->
+    <div class="col-lg-7">
+        <div class="card card-primary card-outline mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title">Appointment #@Model.Id</h3>
+                <partial name="_StatusBadge" model="Model.Status" />
+            </div>
+
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Date</dt>
+                    <dd class="col-sm-8">@Model.StartsAt.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)</dd>
+
+                    <dt class="col-sm-4">Time</dt>
+                    <dd class="col-sm-8">@Model.StartsAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)</dd>
+
+                    <dt class="col-sm-4">Reason for visit</dt>
+                    <dd class="col-sm-8 mb-0" style="white-space: pre-line;">@(string.IsNullOrWhiteSpace(Model.ReasonForVisit) ? "—" : Model.ReasonForVisit)</dd>
+                </dl>
+            </div>
+
+            <div class="card-footer d-flex flex-wrap gap-2">
+                <a asp-area="Doctors" asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i> Back to appointments
+                </a>
+
+                @if (Model.CanConfirm)
+                {
+                    <form asp-area="Doctors" asp-controller="Appointments" asp-action="Confirm" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle me-1"></i> Confirm</button>
+                    </form>
+                }
+
+                @if (Model.CanWriteRecord)
+                {
+                    <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Create" asp-route-appointmentId="@Model.Id" class="btn btn-primary">
+                        <i class="bi bi-journal-medical me-1"></i> Write medical record
+                    </a>
+                }
+
+                @if (Model.MedicalRecordId is not null)
+                {
+                    <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@Model.MedicalRecordId" class="btn btn-outline-primary">
+                        <i class="bi bi-file-earmark-medical me-1"></i> View medical record
+                    </a>
+                }
+
+                @if (Model.CanMarkNoShow)
+                {
+                    <form asp-area="Doctors" asp-controller="Appointments" asp-action="NoShow" asp-route-id="@Model.Id" method="post"
+                          onsubmit="return confirm('Mark this appointment as No Show?');">
+                        <button type="submit" class="btn btn-outline-warning"><i class="bi bi-person-x me-1"></i> No Show</button>
+                    </form>
+                }
+
+                @if (Model.CanCancel)
+                {
+                    <form asp-area="Doctors" asp-controller="Appointments" asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                          onsubmit="return confirm('Cancel this appointment?');">
+                        <button type="submit" class="btn btn-outline-danger"><i class="bi bi-x-circle me-1"></i> Cancel appointment</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient -->
+    <div class="col-lg-5">
+        <div class="card card-info card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Patient</h3>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Name</dt>
+                    <dd class="col-sm-7">@Model.PatientName</dd>
+
+                    <dt class="col-sm-5">Age</dt>
+                    <dd class="col-sm-7">@(Model.PatientAge?.ToString() ?? "—")</dd>
+
+                    <dt class="col-sm-5">Gender</dt>
+                    <dd class="col-sm-7">@Model.PatientGender</dd>
+
+                    <dt class="col-sm-5">Blood type</dt>
+                    <dd class="col-sm-7">@Model.PatientBloodType</dd>
+
+                    <dt class="col-sm-5">Phone</dt>
+                    <dd class="col-sm-7 mb-0">@(string.IsNullOrWhiteSpace(Model.PatientPhone) ? "—" : Model.PatientPhone)</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+</div>

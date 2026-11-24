@@ -1,0 +1,60 @@
+﻿@*
+    Areas/Admin/Views/Admins/Create.cshtml     (Super Admin only)
+    The new account always gets the Admin role (decided by the controller, not by the form).
+*@
+@model AdminAccountCreateVM
+@{
+    ViewData["Title"] = "Add Admin";
+}
+
+<div class="row">
+    <div class="col-lg-7">
+        <form asp-area="Admin" asp-controller="Admins" asp-action="Create" method="post">
+            <div class="card card-primary card-outline mb-4">
+                <div class="card-header">
+                    <h3 class="card-title">New Admin Account</h3>
+                </div>
+
+                <div class="card-body">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" type="email" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="PhoneNumber" class="form-label"></label>
+                        <input asp-for="PhoneNumber" type="tel" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-0">
+                        <label asp-for="TempPassword" class="form-label"></label>
+                        <input asp-for="TempPassword" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="TempPassword" class="text-danger small"></span>
+                        <div class="form-text">Give it to the new admin; they can change it after signing in.</div>
+                    </div>
+                </div>
+
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2 me-1"></i> Create Admin
+                    </button>
+                    <a asp-area="Admin" asp-controller="Admins" asp-action="Index" class="btn btn-outline-secondary ms-2">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

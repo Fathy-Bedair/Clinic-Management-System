@@ -1,110 +1,80 @@
-﻿@model Clinic_Management_System.ViewModels.EditPatientVM
-
+﻿@*
+    Areas/Admin/Views/Patients/Edit.cshtml
+    ------------------------------------------------------------------
+    The admin edits the patient's personal data. Model: EditPatientProfileVM (the same one the patient edits himself).
+    That ViewModel has no Id, so the patient id is taken from the route and sent back in the form's action URL.
+    The email is read-only. Gender / BloodType options come from the enum types of the properties.
+*@
+@model EditPatientProfileVM
+@using System.Globalization
 @{
     ViewData["Title"] = "Edit Patient";
-    Layout = "_AdminLayout";
-}
 
-<!-- Page Heading -->
-<div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0 text-gray-800">Edit Patient Details</h1>
-    <a asp-area="Admin" asp-controller="Patients" asp-action="Index" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
-        <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to List
-    </a>
-</div>
+    var patientId = ViewContext.RouteData.Values["id"]?.ToString();
+    var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    IEnumerable<SelectListItem> EnumItems(string property) =>
+        Html.GetEnumSelectList(ViewData.ModelMetadata.Properties.First(p => p.Name == property).ModelType);
+}
 
 <div class="row">
     <div class="col-lg-8">
-        <div class="card shadow mb-4">
-            <div class="card-header py-3">
-                <h6 class="m-0 font-weight-bold text-primary">Update Patient Information</h6>
-            </div>
-            <div class="card-body">
-                <form asp-area="Admin" asp-controller="Patients" asp-action="Edit" method="post">
+        <form asp-area="Admin" asp-controller="Patients" asp-action="Edit" asp-route-id="@patientId" method="post">
+            <div class="card card-primary card-outline mb-4">
+                <div class="card-header">
+                    <h3 class="card-title">Personal Information</h3>
+                </div>
 
+                <div class="card-body">
                     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-                    <!-- الحقل المخفي مهم جداً لعملية التحديث -->
-                    <input type="hidden" asp-for="Id" />
-
-                    <!-- Full Name & Email -->
-                    <div class="form-row">
-                        <div class="form-group col-md-6">
-                            <label asp-for="Name" class="control-label font-weight-bold">Full Name <span class="text-danger">*</span></label>
-                            <input asp-for="Name" class="form-control" />
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" autocomplete="off" />
                             <span asp-validation-for="Name" class="text-danger small"></span>
                         </div>
-                        <div class="form-group col-md-6">
-                            <label asp-for="Email" class="control-label font-weight-bold">Email Address <span class="text-danger">*</span></label>
-                            <input asp-for="Email" class="form-control" />
-                            <span asp-validation-for="Email" class="text-danger small"></span>
-                        </div>
-                    </div>
 
-                    <!-- Phone Number & Date of Birth -->
-                    <div class="form-row">
-                        <div class="form-group col-md-6">
-                            <label asp-for="PhoneNumber" class="control-label font-weight-bold">Phone Number <span class="text-danger">*</span></label>
-                            <input asp-for="PhoneNumber" class="form-control" />
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input class="form-control" value="@Model.Email" readonly disabled />
+                            <div class="form-text">The email is the patient's login name and can't be changed.</div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" type="tel" class="form-control" autocomplete="off" />
                             <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
                         </div>
-                        <div class="form-group col-md-6">
-                            <label asp-for="DateOfBirth" class="control-label font-weight-bold">Date of Birth <span class="text-danger">*</span></label>
-                            <input asp-for="DateOfBirth" type="date" class="form-control" />
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="DateOfBirth" class="form-label"></label>
+                            <input asp-for="DateOfBirth" type="date" class="form-control" max="@today" />
                             <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
                         </div>
-                    </div>
 
-                    <!-- Gender & Blood Type -->
-                    <div class="form-row">
-                        <div class="form-group col-md-6">
-                            <label asp-for="Gender" class="control-label font-weight-bold">Gender <span class="text-danger">*</span></label>
-                            <select asp-for="Gender" class="form-control" asp-items="Html.GetEnumSelectList<Clinic_Management_System.Models.PGender>()">
-                                <option value="">-- Select Gender --</option>
-                            </select>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Gender" class="form-label"></label>
+                            <select asp-for="Gender" asp-items="EnumItems(nameof(EditPatientProfileVM.Gender))" class="form-select"></select>
                             <span asp-validation-for="Gender" class="text-danger small"></span>
                         </div>
-                        <div class="form-group col-md-6">
-                            <label asp-for="BloodType" class="control-label font-weight-bold">Blood Type</label>
-                            <select asp-for="BloodType" class="form-control">
-                                <option value="">-- Unknown --</option>
-                                <option value="A+">A+</option>
-                                <option value="A-">A-</option>
-                                <option value="B+">B+</option>
-                                <option value="B-">B-</option>
-                                <option value="AB+">AB+</option>
-                                <option value="AB-">AB-</option>
-                                <option value="O+">O+</option>
-                                <option value="O-">O-</option>
-                            </select>
+
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="BloodType" class="form-label"></label>
+                            <select asp-for="BloodType" asp-items="EnumItems(nameof(EditPatientProfileVM.BloodType))" class="form-select"></select>
                             <span asp-validation-for="BloodType" class="text-danger small"></span>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Is Active Switch (Soft Delete / Block) -->
-                    <div class="form-group bg-light p-3 rounded mt-2 border">
-                        <div class="custom-control custom-switch">
-                            <input asp-for="IsActive" class="custom-control-input" id="IsActiveSwitch">
-                            <label class="custom-control-label font-weight-bold text-danger" for="IsActiveSwitch">
-                                Active Status
-                            </label>
-                        </div>
-                    </div>
-
-                    <hr />
-
-                    <!-- Action Buttons -->
-                    <div class="form-group mb-0">
-                        <button type="submit" class="btn btn-warning px-4 text-dark font-weight-bold shadow-sm">
-                            <i class="fas fa-sync-alt mr-1"></i> Update Patient
-                        </button>
-                        <a asp-area="Admin" asp-controller="Patients" asp-action="Index" class="btn btn-light border shadow-sm">
-                            Cancel
-                        </a>
-                    </div>
-                </form>
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2 me-1"></i> Save Changes
+                    </button>
+                    <a asp-area="Admin" asp-controller="Patients" asp-action="Details" asp-route-id="@patientId" class="btn btn-outline-secondary ms-2">Cancel</a>
+                </div>
             </div>
-        </div>
+        </form>
     </div>
 </div>
 

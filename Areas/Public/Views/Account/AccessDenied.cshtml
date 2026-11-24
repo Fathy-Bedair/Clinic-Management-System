@@ -1,31 +1,13 @@
 ﻿@*
     Areas/Public/Views/Account/AccessDenied.cshtml
-    Shown when a signed-in user opens a page their role is not allowed to see.
+    A signed-in user opened a page his role isn't allowed to see.
 *@
 @{
-    ViewData["Title"] = "Access Denied";
-    ViewData["Subtitle"] = "You don't have permission to view this page.";
-    ViewData["BodyClass"] = "access-denied-page";
-    ViewData["HidePageTitle"] = true;
-
+    ViewData["Title"] = "Access denied";
 }
 
-<section id="access-denied" class="contact section">
-
-    <div class="container" data-aos="fade-up" data-aos-delay="100">
-        <div class="row justify-content-center">
-            <div class="col-lg-5 col-md-8">
-                <div class="contact-form-card text-center">
-                    <i class="bi bi-shield-lock" style="font-size: 3.5rem; color: var(--accent-color);"></i>
-                    <h2 class="mt-3">Access Denied</h2>
-                    <p>Your account doesn't have permission to open this page. If you think this is a mistake, please contact the clinic.</p>
-                    <a asp-area="Public" asp-controller="Home" asp-action="Index" class="btn btn-submit">Back to Home</a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-</section>
-@section Styles {
-    <partial name="_AccountStyles" />
-}
+<div class="text-center">
+    <i class="bi bi-shield-lock" style="font-size: 3.5rem; color: var(--accent-color);" aria-hidden="true"></i>
+    <p class="mt-3">Your account doesn't have permission to open this page. If you think this is a mistake, please contact the clinic.</p>
+    <a asp-area="Public" asp-controller="Home" asp-action="Index" class="btn btn-primary w-100">Back to home</a>
+</div>

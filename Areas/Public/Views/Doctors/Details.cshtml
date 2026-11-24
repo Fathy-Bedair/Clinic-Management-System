@@ -1,19 +1,21 @@
 ﻿@*
     Areas/Public/Views/Doctors/Details.cshtml
     ------------------------------------------------------------------
-    Doctor profile: photo, name, specialization, bio, consultation fee + "Book Appointment".
-    The template has no doctor-details page, so this reuses its `doctor-card` on the left and a small
-    scoped style block (theme variables) for the info card on the right.
+    A doctor's public profile: picture, name, specialization, experience, bio, consultation fee + "Book Appointment".
+    Only what a visitor may see: no phone, no email. The template has no doctor-details page, so the card on the left is its
+    doctor-card and the info card on the right has a small style block that uses the template's own colour variables.
 *@
-@model Doctor
+@model DoctorPublicDetailsVM
 @using System.Globalization
 @{
-    ViewData["Title"] = Model.User.Name;
-    ViewData["Subtitle"] = Model.Specialization.Name;
-    ViewData["MetaDescription"] = $"{Model.User.Name} - {Model.Specialization.Name}. Book your appointment online.";
+    var clinic = ClinicOptions.Value;
+
+    ViewData["Title"] = Model.Name;
+    ViewData["Subtitle"] = Model.Specialization;
+    ViewData["MetaDescription"] = $"{Model.Name} - {Model.Specialization} at {clinic.Name}. Book your appointment online.";
     ViewData["BodyClass"] = "doctor-details-page";
 
-    var currency = "EGP";   // TODO: move to configuration if you ever need another currency
+    var canBook = User.Identity?.IsAuthenticated != true || User.IsInRole("Patient");
 }
 
 @section Styles {
@@ -37,11 +39,17 @@
                 margin-bottom: 15px;
             }
 
+            .doctor-profile .info-card .bio {
+                white-space: pre-line;
+                line-height: 1.7;
+                margin-bottom: 25px;
+            }
+
         .doctor-profile .info-row {
             display: flex;
             align-items: center;
             gap: 15px;
-            margin-bottom: 25px;
+            margin-bottom: 20px;
         }
 
             .doctor-profile .info-row i {
@@ -69,18 +77,17 @@
     </style>
 }
 
-<!-- Doctor Profile Section ("doctors" class is needed for the template's doctor-card styles) -->
+@* The "doctors" class is needed for the template's doctor-card styles *@
 <section id="doctor-profile" class="doctors doctor-profile section">
-
     <div class="container" data-aos="fade-up" data-aos-delay="100">
         <div class="row g-4">
 
             <div class="col-lg-4">
                 <div class="doctor-card">
                     <div class="doctor-image">
-                        @if (!string.IsNullOrWhiteSpace(Model.User.ProfilePicture))
+                        @if (!string.IsNullOrWhiteSpace(Model.Picture))
                         {
-                            <img src="@Model.User.ProfilePicture" alt="@Model.User.Name" class="img-fluid">
+                            <img src="@Model.Picture" alt="@Model.Name" class="img-fluid">
                         }
                         else
                         {
@@ -90,9 +97,13 @@
                         }
                     </div>
                     <div class="doctor-content">
-                        <h4>@Model.User.Name</h4>
-                        <span class="specialty">@Model.Specialization.Name</span>
-                        <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@Model.Id" class="btn-appointment">Book Appointment</a>
+                        <h4>@Model.Name</h4>
+                        <span class="specialty">@Model.Specialization</span>
+
+                        @if (canBook)
+                        {
+                            <a asp-area="Patients" asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@Model.Id" class="btn-appointment">Book Appointment</a>
+                        }
                     </div>
                 </div>
             </div>
@@ -100,20 +111,28 @@
             <div class="col-lg-8">
                 <div class="info-card">
 
-                    <h3>Doctor Information</h3>
-                    <div class="info-row mt-4">
-                        <i class="bi bi-award"></i>
-                        <div>
-                            <span>Years of Experience</span>
-                            <strong>@Model.YearsOfExperience Years</strong>
+                    @if (!string.IsNullOrWhiteSpace(Model.Bio))
+                    {
+                        <h3>About</h3>
+                        <p class="bio">@Model.Bio</p>
+                    }
+
+                    @if (Model.YearsOfExperience > 0)
+                    {
+                        <div class="info-row">
+                            <i class="bi bi-award"></i>
+                            <div>
+                                <span>Experience</span>
+                                <strong>@Model.YearsOfExperience @(Model.YearsOfExperience == 1 ? "year" : "years")</strong>
+                            </div>
                         </div>
-                    </div>
+                    }
 
                     <div class="info-row">
                         <i class="bi bi-cash-coin"></i>
                         <div>
                             <span>Consultation Fee</span>
-                            <strong>@Model.ConsultationFee.ToString("0.##", CultureInfo.InvariantCulture) @currency</strong>
+                            <strong>@Model.Price.ToString("0.##", CultureInfo.InvariantCulture) EGP</strong>
                         </div>
                     </div>
 
@@ -126,5 +145,4 @@
 
         </div>
     </div>
-
-</section><!-- /Doctor Profile Section -->
+</section>

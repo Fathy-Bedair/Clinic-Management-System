@@ -20,5 +20,6 @@
         public Status Status { get; set; }
         public string? ReasonForVisit { get; set; }
         public MedicalRecord? MedicalRecord { get; set; }
+        public decimal Fee { get; set; }
     }
 }

@@ -1,3 +1,11 @@
-﻿@using Clinic_Management_System
-@using Clinic_Management_System.Models
+﻿@*
+    Areas/Public/Views/_ViewImports.cshtml
+    - the addTagHelper line is required: the root _ViewImports does not apply to views inside an Area
+    - ClinicOptions gives every Public view the clinic's name / phone / email / address (from appsettings.json)
+*@
+@using Clinic_Management_System
+@using Clinic_Management_System.Options
+@using Clinic_Management_System.ViewModels
+@using Microsoft.Extensions.Options
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject IOptions<ClinicInfo> ClinicOptions

@@ -1,146 +1,193 @@
-﻿@model Patient
-
+﻿@*
+    Areas/Admin/Views/Patients/Details.cshtml
+    ------------------------------------------------------------------
+    Personal data + appointment statistics + the appointment list + Edit / Deactivate / Activate.
+    NO medical data here: no diagnoses, prescriptions, attachments or visit reasons.
+*@
+@model AdminPatientDetailsVM
+@using System.Globalization
 @{
-    ViewData["Title"] = "Patient Details";
-    Layout = "_AdminLayout";
+    ViewData["Title"] = Model.Name;
+
+    var deactivateConfirm = Model.UpcomingAppointments > 0
+        ? $"This patient has {Model.UpcomingAppointments} upcoming appointment(s). Deactivate anyway? You may want to cancel them from the Appointments page."
+        : "Deactivate this patient? They will not be able to sign in.";
 }
 
-<!-- Page Heading -->
-<div class="d-sm-flex align-items-center justify-content-between mb-4">
-    <h1 class="h3 mb-0 text-gray-800">Patient Details</h1>
-    <a asp-area="Admin" asp-controller="Patients" asp-action="Index" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
-        <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to List
-    </a>
-</div>
-
 <div class="row">
-    <div class="col-lg-8">
 
-        <!-- ========================================== -->
-        <!-- الكارت الأول: البيانات الأساسية للمريض -->
-        <!-- ========================================== -->
-        <div class="card shadow mb-4">
-             <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                <h6 class="m-0 font-weight-bold text-primary">
-                    <i class="fas fa-user-injured mr-2"></i> @Model.User.Name
-                </h6>
-            </div> 
+    <!-- Patient -->
+    <div class="col-lg-5">
+        <div class="card card-primary card-outline mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title">Patient</h3>
+                @if (Model.IsActive)
+                {
+                    <span class="badge text-bg-success">Active</span>
+                }
+                else
+                {
+                    <span class="badge text-bg-secondary">Inactive</span>
+                }
+            </div>
+
             <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Name</dt>
+                    <dd class="col-sm-7">@Model.Name</dd>
 
-                <!-- Date of Birth -->
-                <div class="row mb-3 align-items-center">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Date of Birth:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        <i class="fas fa-birthday-cake fa-sm text-muted mr-1"></i> @Model.DateOfBirth.ToString("dd MMMM yyyy")
-                    </div>
-                </div>
-                <hr />
-
-                <!-- Gender -->
-                <div class="row mb-3 align-items-center">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Gender:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        @if (Model.Gender.ToString() == "Male")
+                    <dt class="col-sm-5">Email</dt>
+                    <dd class="col-sm-7">
+                        <span class="text-break">@Model.Email</span>
+                        @if (Model.EmailConfirmed)
                         {
-                            <i class="fas fa-mars text-primary mr-1"></i>
+                            <span class="badge text-bg-success ms-1">Confirmed</span>
                         }
-                        else if (Model.Gender.ToString() == "Female")
+                        else
                         {
-                            <i class="fas fa-venus text-danger mr-1"></i>
+                            <span class="badge text-bg-warning ms-1">Not confirmed</span>
                         }
-                        @Model.Gender.ToString()
-                    </div>
-                </div>
-                <hr />
+                    </dd>
 
-                <!-- Blood Type -->
-                <div class="row mb-3 align-items-center">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Blood Type:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        <span class="badge badge-danger px-2 py-1">@(Model.BloodType ?? "Unknown")</span>
-                    </div>
-                </div>
-                <hr />
+                    <dt class="col-sm-5">Phone</dt>
+                    <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.Phone) ? "—" : Model.Phone)</dd>
 
-                <!-- Emergency Contact -->
-                 <div class="row mb-3 align-items-center">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">Emergency Contact:</div>
-                    <div class="col-sm-8 text-gray-600">
-                        <i class="fas fa-phone-alt fa-sm text-muted mr-1"></i> @(Model.User.PhoneNumber ?? "Not Provided")
-                    </div>
-                </div> 
-                <hr />
+                    <dt class="col-sm-5">Date of birth</dt>
+                    <dd class="col-sm-7">@Model.DateOfBirth.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) <span class="text-secondary">(@Model.Age)</span></dd>
 
-                <!-- System Account ID -->
-                 <div class="row mb-4 align-items-center">
-                    <div class="col-sm-4 font-weight-bold text-gray-800">System Account ID:</div>
-                    <div class="col-sm-8">
-                        <code class="text-muted">@Model.UserId</code>
-                    </div>
-                </div> 
+                    <dt class="col-sm-5">Gender</dt>
+                    <dd class="col-sm-7">@Model.Gender</dd>
 
-                <!-- Action Buttons -->
-                <div class="text-center mt-4 pt-2">
-                    <a asp-area="Admin" asp-controller="Patients" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning px-4 font-weight-bold text-dark shadow-sm mr-2">
-                        <i class="fas fa-edit mr-1"></i> Edit Details
-                    </a>
-                    <a asp-area="Admin" asp-controller="Patients" asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-danger px-4 font-weight-bold shadow-sm">
-                        <i class="fas fa-trash mr-1"></i> Delete
-                    </a>
-                </div>
+                    <dt class="col-sm-5">Blood type</dt>
+                    <dd class="col-sm-7">@Model.BloodType</dd>
 
+                    <dt class="col-sm-5">Member since</dt>
+                    <dd class="col-sm-7 mb-0">@Model.CreatedAt.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</dd>
+                </dl>
+            </div>
+
+            <div class="card-footer d-flex flex-wrap gap-2">
+                <a asp-area="Admin" asp-controller="Patients" asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i> Back
+                </a>
+                <a asp-area="Admin" asp-controller="Patients" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
+                    <i class="bi bi-pencil me-1"></i> Edit
+                </a>
+
+                @if (Model.IsActive)
+                {
+                    @* The message travels in a data attribute (properly HTML-encoded) instead of being pasted into the JavaScript *@
+                    <form asp-area="Admin" asp-controller="Patients" asp-action="Deactivate" asp-route-id="@Model.Id" method="post" class="ms-auto"
+                          data-confirm="@deactivateConfirm" onsubmit="return confirm(this.dataset.confirm);">
+                        <button type="submit" class="btn btn-outline-danger"><i class="bi bi-person-x me-1"></i> Deactivate</button>
+                    </form>
+                }
+                else
+                {
+                    <form asp-area="Admin" asp-controller="Patients" asp-action="Activate" asp-route-id="@Model.Id" method="post" class="ms-auto">
+                        <button type="submit" class="btn btn-success"><i class="bi bi-person-check me-1"></i> Activate</button>
+                    </form>
+                }
             </div>
         </div>
-        <!-- نهاية الكارت الأول -->
-        <!-- ========================================== -->
-        <!-- الكارت الثاني: السجل الطبي -->
-        <!-- ========================================== -->
-        <div class="card shadow mb-4 mt-4">
-            <div class="card-header py-3">
-                <h6 class="m-0 font-weight-bold text-primary">
-                    <i class="fas fa-notes-medical mr-2"></i> Medical History
-                </h6>
+    </div>
+
+    <div class="col-lg-7">
+
+        <!-- Statistics -->
+        <div class="row">
+            <div class="col-6 col-md-3">
+                <div class="info-box">
+                    <span class="info-box-icon text-bg-primary shadow-sm"><i class="bi bi-calendar3"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">Total</span>
+                        <span class="info-box-number">@Model.TotalAppointments</span>
+                    </div>
+                </div>
             </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-bordered table-sm" width="100%" cellspacing="0">
-                        <thead class="thead-light">
-                            <tr>
-                                <th>Date</th>
-                                <th>Doctor</th>
-                                <th>Diagnosis</th>
-                                <th class="text-center">Action</th>
-                            </tr>
-                        </thead>
-                         <tbody>
-                            @if (Model.Appointments != null && Model.Appointments.Any(a => a.MedicalRecord != null))
-                            {
-                                foreach (var appointment in Model.Appointments.Where(a => a.MedicalRecord != null).OrderByDescending(a => a.AppointmentDate))
+            <div class="col-6 col-md-3">
+                <div class="info-box">
+                    <span class="info-box-icon text-bg-warning shadow-sm"><i class="bi bi-hourglass-split"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">Upcoming</span>
+                        <span class="info-box-number">@Model.UpcomingAppointments</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="info-box">
+                    <span class="info-box-icon text-bg-success shadow-sm"><i class="bi bi-check2-circle"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">Completed</span>
+                        <span class="info-box-number">@Model.CompletedAppointments</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="info-box">
+                    <span class="info-box-icon text-bg-danger shadow-sm"><i class="bi bi-x-circle"></i></span>
+                    <div class="info-box-content">
+                        <span class="info-box-text">Cancelled</span>
+                        <span class="info-box-number">@Model.CancelledAppointments</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Appointments -->
+        <div class="card card-info card-outline mb-4">
+            <div class="card-header">
+                <h3 class="card-title">Appointments</h3>
+            </div>
+
+            @if (Model.Appointments.Count == 0)
+            {
+                <div class="card-body text-center text-secondary py-4">
+                    <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+                    <p class="mb-0">This patient has no appointments yet.</p>
+                </div>
+            }
+            else
+            {
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th>Doctor</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in Model.Appointments)
                                 {
                                     <tr>
-                                        <td>@appointment.AppointmentDate.ToString("dd MMM yyyy")</td>
-                                        <td>Dr. @appointment.Doctor?.User.Name</td>
-                                        <td>@appointment.MedicalRecord.Diagnosis</td>
-                                        <td class="text-center">
-                                            <a asp-area="Admin" asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@appointment.MedicalRecord.Id" class="btn btn-primary btn-sm shadow-sm">
-                                                View Prescription
-                                            </a>
+                                        <td class="text-nowrap">@a.StartsAt.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture)</td>
+                                        <td class="text-nowrap">@a.StartsAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)</td>
+                                        <td>
+                                            @a.DoctorName
+                                            <div class="text-secondary fs-7">@a.SpecializationName</div>
+                                        </td>
+                                        <td><partial name="_StatusBadge" model="a.Status" /></td>
+                                        <td class="text-end">
+                                            <a asp-area="Admin" asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id" class="btn btn-outline-secondary btn-sm">Details</a>
                                         </td>
                                     </tr>
                                 }
-                            }
-                            else
-                            {
-                                <tr>
-                                    <td colspan="4" class="text-center text-muted py-3">No medical records available for this patient.</td>
-                                </tr>
-                            }
-                        </tbody> 
-                    </table>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
+            }
+
+            <div class="card-footer text-secondary small">
+                <i class="bi bi-shield-lock me-1"></i> Medical data is private between the patient and their doctors, so it isn't shown here.
             </div>
         </div>
-        <!-- نهاية الكارت الثاني -->
 
     </div>
+
 </div>
