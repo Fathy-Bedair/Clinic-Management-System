@@ -108,6 +108,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 userSaved = true;
 
                 await _doctorRepository.CommitAsync(cancellationToken);
+                await _signInManager.RefreshSignInAsync(user);
             }
             catch
             {

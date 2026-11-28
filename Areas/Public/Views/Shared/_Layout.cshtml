@@ -12,6 +12,7 @@
       ViewData["HidePageTitle"]   -> true to hide the page-title banner (the Home page has its own Hero)
     Optional sections in views:  @section Styles { }   @section Scripts { }
 *@
+@inject IClock Clock
 @{
     var clinic = ClinicOptions.Value;
 
@@ -32,7 +33,7 @@
 
     // Signed-in users get a link to the dashboard of their own area
     var isSignedIn = User.Identity?.IsAuthenticated == true;
-    var dashboardArea = User.IsInRole("Admin") ? "Admin"
+    var dashboardArea = (User.IsInRole("SuperAdmin") || User.IsInRole("Admin")) ? "Admin"
                       : User.IsInRole("Doctor") ? "Doctors"
                       : "Patients";
 }
@@ -57,7 +58,7 @@
 
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com" rel="preconnect">
-    <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
+    <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Montserrat:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Lato:ital,wght@0,100;0,300;0,400;0,700;0,900;1,100;1,300;1,400;1,700;1,900&display=swap" rel="stylesheet">
 
     <!-- Vendor CSS -->
@@ -241,7 +242,7 @@
 
                         <div class="col-lg-6">
                             <div class="copyright">
-                                <p>&copy; @DateTime.Now.Year <span class="sitename">@clinic.Name</span>. All rights reserved.</p>
+                                <p>&copy; @Clock.ClinicNow.Year <span class="sitename">@clinic.Name</span>. All rights reserved.</p>
                             </div>
                         </div>
 

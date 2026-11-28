@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
@@ -23,6 +24,7 @@ namespace Clinic_Management_System.Areas.Public.Controllers
         private readonly ApplicationDbContext _context;
         private readonly ClinicInfo _clinic;
         private readonly ILogger<AccountController> _logger;
+        private readonly IClock _clock;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
@@ -32,7 +34,8 @@ namespace Clinic_Management_System.Areas.Public.Controllers
             IRepository<ApplicationUserOTP> otpRepository,
             ApplicationDbContext context,
             IOptions<ClinicInfo> clinic,
-            ILogger<AccountController> logger)
+            ILogger<AccountController> logger,
+            IClock clock)
         {
             _userManager = userManager;
             _signInManager = signInManager;
@@ -42,6 +45,7 @@ namespace Clinic_Management_System.Areas.Public.Controllers
             _context = context;
             _clinic = clinic.Value;
             _logger = logger;
+            _clock = clock;
         }
 
         // ------------------------------------------------------------------ Register
@@ -55,9 +59,10 @@ namespace Clinic_Management_System.Areas.Public.Controllers
         }
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> Register(SignUpVM model, CancellationToken cancellationToken)
         {
-            if (model.DateOfBirth > DateOnly.FromDateTime(DateTime.Today))
+            if (model.DateOfBirth > _clock.ClinicToday)
                 ModelState.AddModelError(nameof(model.DateOfBirth), "Date of birth can't be in the future.");
 
             if (!ModelState.IsValid)
@@ -128,6 +133,7 @@ namespace Clinic_Management_System.Areas.Public.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> Login(SignInVM model)
         {
             if (!ModelState.IsValid)
@@ -220,6 +226,7 @@ namespace Clinic_Management_System.Areas.Public.Controllers
         }
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> ResendConfirmation(ResendConfirmationVM model)
         {
             if (!ModelState.IsValid)
@@ -248,6 +255,7 @@ namespace Clinic_Management_System.Areas.Public.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> ForgotPassword(ForgotPasswordVM model, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
@@ -277,6 +285,7 @@ namespace Clinic_Management_System.Areas.Public.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> VerifyOtp(VerifyOtpVM model, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
@@ -297,7 +306,7 @@ namespace Clinic_Management_System.Areas.Public.Controllers
                 return View(model);
             }
 
-            var now = DateTime.UtcNow;
+            var now = _clock.UtcNow;
             var validCodes = await _otpRepository.GetAsync(
                 o => o.ApplicationUserId == user.Id && o.ValidTo > now,
                 tracked: true,
@@ -394,11 +403,10 @@ namespace Clinic_Management_System.Areas.Public.Controllers
 
         private async Task SendResetCodeAsync(ApplicationUser user, CancellationToken cancellationToken)
         {
-            var since = DateTime.UtcNow.AddHours(-24);
-            var recent = (await _otpRepository.GetAsync(
+            var since = _clock.UtcNow.AddHours(-24);
+            var recent = (await _otpRepository.CountAsync(
                 o => o.ApplicationUserId == user.Id && o.CreateAt > since,
-                tracked: false,
-                cancellationToken: cancellationToken)).Count();
+                cancellationToken: cancellationToken));
 
             if (recent >= MaxOtpRequestsPerDay)
             {
@@ -412,8 +420,8 @@ namespace Clinic_Management_System.Areas.Public.Controllers
             {
                 ApplicationUserId = user.Id,
                 OTP = code,
-                CreateAt = DateTime.UtcNow,
-                ValidTo = DateTime.UtcNow.AddMinutes(OtpValidMinutes)
+                CreateAt = _clock.UtcNow,
+                ValidTo = _clock.UtcNow.AddMinutes(OtpValidMinutes)
             }, cancellationToken);
             await _otpRepository.CommitAsync(cancellationToken);
 

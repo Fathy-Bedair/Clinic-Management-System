@@ -10,11 +10,13 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
     {
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IRepository<MedicalRecord> _medicalRecordRepository;
+        private readonly IClock _clock;
 
-        public DashboardController(IRepository<Appointment> appointmentRepository, IRepository<MedicalRecord> medicalRecordRepository)
+        public DashboardController(IRepository<Appointment> appointmentRepository, IRepository<MedicalRecord> medicalRecordRepository, IClock clock)
         {
             _appointmentRepository = appointmentRepository;
             _medicalRecordRepository = medicalRecordRepository;
+            _clock = clock;
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -27,7 +29,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
                 tracked: false,cancellationToken: cancellationToken)).ToList();
 
             var upcoming = appointments
-                .Where(a => (a.Status == Status.Pending || a.Status == Status.Confirmed) && AppointmentRules.StartsAt(a) >= DateTime.Now).OrderBy(AppointmentRules.StartsAt).ToList();
+                .Where(a => (a.Status == Status.Pending || a.Status == Status.Confirmed) && AppointmentRules.StartsAt(a) >= _clock.ClinicNow).OrderBy(AppointmentRules.StartsAt).ToList();
 
             var completed = appointments.Where(a => a.Status == Status.Completed).ToList();
 

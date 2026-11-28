@@ -4,12 +4,13 @@
 *@
 @model SignUpVM
 @using System.Globalization
+@inject IClock Clock
 @{
     ViewData["Title"] = "Create your account";
     ViewData["Subtitle"] = "It only takes a minute. We'll email you a link to confirm your account.";
     ViewData["Wide"] = true;
 
-    var today = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var today = Clock.ClinicToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     IEnumerable<SelectListItem> EnumItems(string property) =>
         Html.GetEnumSelectList(ViewData.ModelMetadata.Properties.First(p => p.Name == property).ModelType);
@@ -52,7 +53,7 @@
         </div>
 
         <div class="col-md-6 mb-4">
-            <label asp-for="BloodType" class="form-label fw-semibold text-secondary">Blood Type <span class="text-danger">*</span></label>
+            <label asp-for="BloodType" class="form-label fw-semibold text-secondary">Blood Type</label>
             <select asp-for="BloodType" class="form-select">
                 <option value="">-- Select Blood Type --</option>
                 <option value="A+">A+</option>
@@ -63,9 +64,6 @@
                 <option value="AB-">AB-</option>
                 <option value="O+">O+</option>
                 <option value="O-">O-</option>
-            </select>
-            <span asp-validation-for="BloodType" class="text-danger small"></span>
-        </div>
             </select>
             <span asp-validation-for="BloodType" class="text-danger small"></span>
         </div>

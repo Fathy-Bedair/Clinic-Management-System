@@ -8,10 +8,11 @@
 @model BookAppointmentVM
 @using System.Globalization
 @using Clinic_Management_System.Services
+@inject IClock Clock
 @{
     ViewData["Title"] = "Book Appointment";
 
-    var today = DateOnly.FromDateTime(DateTime.Now);
+    var today = Clock.ClinicToday;
     var minDate = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var maxDate = today.AddDays(AppointmentRules.MaxDaysAhead).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

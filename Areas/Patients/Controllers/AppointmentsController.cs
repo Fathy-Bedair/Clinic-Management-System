@@ -1,6 +1,7 @@
 ﻿using Clinic_Management_System.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Globalization;
 using System.Security.Claims;
 
@@ -17,19 +18,22 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
         private readonly IRepository<Doctor> _doctorRepository;
         private readonly IRepository<Specialization> _specializationRepository;
         private readonly IAppointmentService _appointmentService;
+        private readonly IClock _clock;
 
         public AppointmentsController(
             IRepository<Appointment> appointmentRepository,
             IRepository<Patient> patientRepository,
             IRepository<Doctor> doctorRepository,
             IRepository<Specialization> specializationRepository,
-            IAppointmentService appointmentService)
+            IAppointmentService appointmentService,
+            IClock clock)
         {
             _appointmentRepository = appointmentRepository;
             _patientRepository = patientRepository;
             _doctorRepository = doctorRepository;
             _specializationRepository = specializationRepository;
             _appointmentService = appointmentService;
+            _clock = clock;
         }
 
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -45,7 +49,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
                 tracked: false,
                 cancellationToken: cancellationToken)).ToList();
 
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
             bool IsCancelled(Appointment a) => a.Status == Status.Cancelled;
             bool IsUpcoming(Appointment a) =>
                 (a.Status == Status.Pending || a.Status == Status.Confirmed) && AppointmentRules.StartsAt(a) >= now;
@@ -102,7 +106,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
                 SpecializationName = appointment.Doctor.Specialization.Name,
                 Status = appointment.Status.ToString(),
                 ReasonForVisit = appointment.ReasonForVisit,
-                CanCancel = AppointmentRules.CanCancel(appointment),
+                CanCancel = AppointmentRules.CanCancel(appointment, _clock.ClinicNow),
                 MedicalRecordId = appointment.MedicalRecord?.Id
             };
 
@@ -146,7 +150,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
         public async Task<IActionResult> GetAvailableSlots(int doctorId, DateOnly date, CancellationToken cancellationToken)
         {
             var doctor = await _doctorRepository.GetOneAsync(d => d.Id == doctorId && d.User.IsActive, tracked: false, cancellationToken: cancellationToken);
-            if (doctor is null || !AppointmentRules.IsBookableDate(date))
+            if (doctor is null || !AppointmentRules.IsBookableDate(date, _clock.ClinicToday))
                 return Json(Array.Empty<object>());
 
             var slots = await _appointmentService.GetAvailableSlotsAsync(doctorId, date, cancellationToken);
@@ -159,6 +163,8 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("booking")]
         public async Task<IActionResult> Create(BookAppointmentVM bookAppointmentVM, CancellationToken cancellationToken)
         {
             if (ModelState.IsValid)
@@ -166,7 +172,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
                 var date = bookAppointmentVM.Date!.Value;
                 var time = bookAppointmentVM.Time!.Value;
 
-                if (!AppointmentRules.IsBookableDate(date))
+                if (!AppointmentRules.IsBookableDate(date, _clock.ClinicToday))
                 {
                     ModelState.AddModelError(nameof(bookAppointmentVM.Date), $"Please choose a date within the next {AppointmentRules.MaxDaysAhead} days.");
                 }
@@ -236,7 +242,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
             if (appointment is null)
                 return NotFound();
 
-            if (!AppointmentRules.CanCancel(appointment))
+            if (!AppointmentRules.CanCancel(appointment, _clock.ClinicNow))
             {
                 TempData["error-notification"] =
                     $"This appointment can't be cancelled. Cancellation is only allowed up to {AppointmentRules.CancellationWindowHours} hours before the visit.";
@@ -264,14 +270,14 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
                 .ToList();
         }
 
-        private static AppointmentListItemVM ToListItem(Appointment a) => new()
+        private AppointmentListItemVM ToListItem(Appointment a) => new()
         {
             Id = a.Id,
             StartsAt = AppointmentRules.StartsAt(a),
             DoctorName = a.Doctor.User.Name,
             SpecializationName = a.Doctor.Specialization.Name,
             Status = a.Status.ToString(),
-            CanCancel = AppointmentRules.CanCancel(a)
+            CanCancel = AppointmentRules.CanCancel(a, _clock.ClinicNow)
         };
 
     }

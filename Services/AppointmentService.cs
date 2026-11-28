@@ -1,22 +1,19 @@
 ﻿namespace Clinic_Management_System.Services
 {
-    
+
     public static class AppointmentRules
-    { 
-        public const int MaxDaysAhead = 30;            
+    {
+        public const int MaxDaysAhead = 30;
         public const int CancellationWindowHours = 24;
 
         public static DateTime StartsAt(Appointment a) => a.AppointmentDate.ToDateTime(a.AppointmentTime);
 
-        public static bool IsBookableDate(DateOnly date)
-        {
-            var today = DateOnly.FromDateTime(DateTime.Now);
-            return date >= today && date <= today.AddDays(MaxDaysAhead);
-        }
+        public static bool IsBookableDate(DateOnly date, DateOnly today) =>
+        date >= today && date <= today.AddDays(MaxDaysAhead);
 
-        public static bool CanCancel(Appointment a) =>
-            (a.Status == Status.Pending || a.Status == Status.Confirmed)
-            && StartsAt(a) - DateTime.Now > TimeSpan.FromHours(CancellationWindowHours);
+        public static bool CanCancel(Appointment a, DateTime now) =>
+        (a.Status == Status.Pending || a.Status == Status.Confirmed)
+        && StartsAt(a) - now > TimeSpan.FromHours(CancellationWindowHours);
     }
 
     public interface IAppointmentService
@@ -28,17 +25,19 @@
     {
         private readonly IRepository<DoctorSchedule> _scheduleRepository;
         private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IClock _clock;
 
-        public AppointmentService(IRepository<DoctorSchedule> scheduleRepository, IRepository<Appointment> appointmentRepository)
+        public AppointmentService(IRepository<DoctorSchedule> scheduleRepository, IRepository<Appointment> appointmentRepository, IClock clock)
         {
             _scheduleRepository = scheduleRepository;
             _appointmentRepository = appointmentRepository;
+            _clock = clock;
         }
 
         public async Task<IReadOnlyList<TimeOnly>> GetAvailableSlotsAsync(int doctorId, DateOnly date, CancellationToken cancellationToken)
         {
 
-            var day = Enum.Parse<Clinic_Management_System.Models.DayOfWeek>(date.DayOfWeek.ToString());
+            var day = date.DayOfWeek;
 
             var schedules = (await _scheduleRepository.GetAsync(s => s.DoctorId == doctorId && s.Day == day, tracked: false, cancellationToken: cancellationToken)).ToList();
 
@@ -52,7 +51,7 @@
                 .Select(a => a.AppointmentTime)
                 .ToHashSet();
 
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
             var isToday = date == DateOnly.FromDateTime(now);
             var nowTime = TimeOnly.FromDateTime(now);
 

@@ -12,13 +12,16 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
 
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IRepository<MedicalRecord> _recordRepository;
+        private readonly IClock _clock;
 
         public PatientsController(
             IRepository<Appointment> appointmentRepository,
-            IRepository<MedicalRecord> recordRepository)
+            IRepository<MedicalRecord> recordRepository,
+            IClock clock)
         {
             _appointmentRepository = appointmentRepository;
             _recordRepository = recordRepository;
+            _clock = clock;
         }
 
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -37,7 +40,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 tracked: false,
                 cancellationToken: cancellationToken)).ToList();
 
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
 
             var patients = appointments
                 .GroupBy(a => a.PatientId)
@@ -114,7 +117,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 Phone = patient.User.PhoneNumber,
                 Age = AgeOf(patient.DateOfBirth),
                 Gender = patient.Gender.ToString(),
-                BloodType = patient.BloodType.ToString(),
+                BloodType = patient.BloodType,
 
                 Appointments = appointments
                     .OrderByDescending(AppointmentRules.StartsAt)
@@ -147,9 +150,9 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
         private static string Truncate(string text, int maxLength) =>
             text.Length <= maxLength ? text : text[..maxLength].TrimEnd() + "…";
 
-        public static int AgeOf(DateOnly dateOfBirth)
+        private int AgeOf(DateOnly dateOfBirth)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = _clock.ClinicToday;
             var age = today.Year - dateOfBirth.Year;
             if (dateOfBirth > today.AddYears(-age))
                 age--;

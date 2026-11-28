@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
 using System.Security.Claims;
-using ScheduleDay = Clinic_Management_System.Models.DayOfWeek;
 
 namespace Clinic_Management_System.Areas.Doctors.Controllers
 {
@@ -41,7 +40,8 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
 
             var scheduleIndexVM = new ScheduleIndexVM
             {
-                Days = Enum.GetValues<ScheduleDay>()
+                Days = Enum.GetValues<DayOfWeek>()
+                    .OrderBy(day => ((int)day + 1) % 7)
                     .Select(day => new ScheduleDayVM
                     {
                         Day = day.ToString(),
@@ -58,7 +58,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
         }
 
         [HttpGet]
-        public IActionResult Create(ScheduleDay? day)
+        public IActionResult Create(DayOfWeek? day)
         {
             return View(new ScheduleFormVM { Day = day });
         }

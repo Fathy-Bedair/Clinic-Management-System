@@ -11,29 +11,23 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
         private const int PageSize = 10;
 
         private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IClock _clock;
 
-        public AppointmentsController(IRepository<Appointment> appointmentRepository)
+        public AppointmentsController(IRepository<Appointment> appointmentRepository, IClock clock)
         {
             _appointmentRepository = appointmentRepository;
+            _clock = clock;
         }
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         public async Task<IActionResult> Index(string? filter, string? status, string? search, int page = 1, CancellationToken cancellationToken = default)
         {
-            string lowerFilter = filter?.ToLowerInvariant();
-
-            if (lowerFilter == "upcoming")
+            filter = filter?.ToLowerInvariant() switch
             {
-                filter = "upcoming";
-            }
-            else if (lowerFilter == "past")
-            {
-                filter = "past";
-            }
-            else
-            {
-                filter = "today";
-            }
+                "upcoming" => "upcoming",
+                "past" => "past",
+                _ => "today"
+            };
 
             Status? statusFilter = null;
             if (Enum.TryParse<Status>(status, ignoreCase: true, out var parsedStatus) && Enum.IsDefined(parsedStatus))
@@ -53,7 +47,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 cancellationToken: cancellationToken)).ToList();
 
             // The three tabs split the agenda by DATE: before today / today / after today
-            var today = DateOnly.FromDateTime(DateTime.Now);
+            var today = _clock.ClinicToday;
 
             var todays = all.Where(a => a.AppointmentDate == today)
                             .OrderBy(a => a.AppointmentTime).ToList();
@@ -117,12 +111,12 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 PatientPhone = patient.User.PhoneNumber,
                 PatientAge = AgeOf(patient.DateOfBirth),
                 PatientGender = patient.Gender.ToString(),
-                PatientBloodType = patient.BloodType.ToString(),
+                PatientBloodType = patient.BloodType,
 
-                CanConfirm = DoctorAppointmentRules.CanConfirm(appointment),
-                CanCancel = DoctorAppointmentRules.CanCancel(appointment),
-                CanMarkNoShow = DoctorAppointmentRules.CanMarkNoShow(appointment),
-                CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(appointment),
+                CanConfirm = DoctorAppointmentRules.CanConfirm(appointment, _clock.ClinicNow),
+                CanCancel = DoctorAppointmentRules.CanCancel(appointment, _clock.ClinicNow),
+                CanMarkNoShow = DoctorAppointmentRules.CanMarkNoShow(appointment, _clock.ClinicNow),
+                CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(appointment, _clock.ClinicNow),
 
                 MedicalRecordId = appointment.MedicalRecord?.Id
             };
@@ -133,7 +127,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Confirm(int id, string? returnUrl, CancellationToken cancellationToken) =>
-            TransitionAsync(id, DoctorAppointmentRules.CanConfirm, Status.Confirmed,
+            TransitionAsync(id, a => DoctorAppointmentRules.CanConfirm(a, _clock.ClinicNow), Status.Confirmed,
                 "The appointment has been confirmed.",
                 "This appointment can't be confirmed (it must be Pending and still in the future).",
                 returnUrl, cancellationToken);
@@ -141,7 +135,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> Cancel(int id, string? returnUrl, CancellationToken cancellationToken) =>
-            TransitionAsync(id, DoctorAppointmentRules.CanCancel, Status.Cancelled,
+            TransitionAsync(id, a => DoctorAppointmentRules.CanCancel(a, _clock.ClinicNow), Status.Cancelled,
                 "The appointment has been cancelled.",
                 "This appointment can't be cancelled (it must be Pending or Confirmed and still in the future).",
                 returnUrl, cancellationToken);
@@ -149,7 +143,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public Task<IActionResult> NoShow(int id, string? returnUrl, CancellationToken cancellationToken) =>
-            TransitionAsync(id, DoctorAppointmentRules.CanMarkNoShow, Status.NoShow,
+            TransitionAsync(id, a => DoctorAppointmentRules.CanMarkNoShow(a, _clock.ClinicNow), Status.NoShow,
                 "The appointment was marked as No Show.",
                 "Only a Confirmed appointment whose time has started can be marked as No Show.",
                 returnUrl, cancellationToken);
@@ -195,21 +189,21 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 ? LocalRedirect(returnUrl)
                 : RedirectToAction(nameof(Details), new { id });
 
-        private static DoctorAppointmentVM ToListItem(Appointment a) => new()
+        private DoctorAppointmentVM ToListItem(Appointment a) => new()
         {
             Id = a.Id,
             StartsAt = AppointmentRules.StartsAt(a),
             PatientName = a.Patient.User.Name,
             ReasonForVisit = a.ReasonForVisit,
             Status = a.Status.ToString(),
-            CanConfirm = DoctorAppointmentRules.CanConfirm(a),
-            CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(a)
+            CanConfirm = DoctorAppointmentRules.CanConfirm(a, _clock.ClinicNow),
+            CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(a, _clock.ClinicNow)
         };
 
-        // ASSUMPTION: Patient.DateOfBirth is a DateOnly (same as in the profile page)
-        private static int AgeOf(DateOnly dateOfBirth)
+        // ASSUMPTION: Patient.DateOfBirth is a DateOnly
+        private int AgeOf(DateOnly dateOfBirth)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = _clock.ClinicToday;
             var age = today.Year - dateOfBirth.Year;
             if (dateOfBirth > today.AddYears(-age))
                 age--;

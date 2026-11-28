@@ -37,7 +37,7 @@
         public DateOnly DateOfBirth { get; set; }
         public int Age { get; set; }
         public string Gender { get; set; } = string.Empty;
-        public string BloodType { get; set; } = string.Empty;
+        public string? BloodType { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
         public bool IsActive { get; set; }
 

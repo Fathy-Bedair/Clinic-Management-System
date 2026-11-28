@@ -10,15 +10,18 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IRepository<Patient> _patientRepository;
+        private readonly IClock _clock;
 
         public ProfileController(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
-            IRepository<Patient> patientRepository)
+            IRepository<Patient> patientRepository,
+            IClock clock)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _patientRepository = patientRepository;
+            _clock = clock;
         }
 
         [HttpGet]
@@ -54,7 +57,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
 
             editPatientProfileVM.Email = user.Email ?? string.Empty;
 
-            if (editPatientProfileVM.DateOfBirth > DateOnly.FromDateTime(DateTime.Today))
+            if (editPatientProfileVM.DateOfBirth > _clock.ClinicToday)
                 ModelState.AddModelError(nameof(editPatientProfileVM.DateOfBirth), "Date of birth can't be in the future.");
 
             if (!ModelState.IsValid)
@@ -80,6 +83,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
             }
 
             await _patientRepository.CommitAsync(cancellationToken);
+            await _signInManager.RefreshSignInAsync(user);
 
             TempData["success-notification"] = "Your profile has been updated.";
             return RedirectToAction(nameof(Edit));

@@ -12,12 +12,9 @@
         public DateOnly DateOfBirth { get; set; }
         public PGender Gender { get; set; }
         public string? BloodType { get; set; }
-        [ValidateNever]
         public ApplicationUser User { get; set; } = null!;
-        [ValidateNever]
-        public List<Appointment> Appointments { get; set; }
-        [ValidateNever]
-        public List<MedicalRecord> MedicalRecords { get; set; }
+        public List<Appointment> Appointments { get; set; } = new();
+        public List<MedicalRecord> MedicalRecords { get; set; } = new();
 
     }
 }

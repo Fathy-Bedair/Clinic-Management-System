@@ -6,11 +6,12 @@
 @model AppointmentDetailsVM
 @using System.Globalization
 @using Clinic_Management_System.Services
+@inject IClock Clock
 @{
     ViewData["Title"] = "Appointment Details";
 
     var isActive = Model.Status == "Pending" || Model.Status == "Confirmed";
-    var isFuture = Model.StartsAt > DateTime.Now;
+    var isFuture = Model.StartsAt > Clock.ClinicNow;
 }
 
 <div class="row">

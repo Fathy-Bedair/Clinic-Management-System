@@ -24,34 +24,42 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
         {
             var term = search?.Trim() ?? string.Empty;
 
-            var specializations = (await _specializationRepository.GetAsync(
-                s => term == "" || s.Name.Contains(term),
+            var (specializations, totalCount) = await _specializationRepository.GetPagedAsync(
+                pageNumber: page,
+                pageSize: PageSize,
+                expression: term == "" ? null : s => s.Name.Contains(term),
                 orderBy: query => query.OrderBy(s => s.Name),
                 tracked: false,
-                cancellationToken: cancellationToken)).ToList();
+                cancellationToken: cancellationToken);
 
-            var doctorCounts = (await _doctorRepository.GetAsync(tracked: false, cancellationToken: cancellationToken))
-                .GroupBy(d => d.SpecializationId)
-                .ToDictionary(g => g.Key, g => g.Count());
-
-            var totalPages = Math.Max(1, (int)Math.Ceiling(specializations.Count / (double)PageSize));
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
             page = Math.Clamp(page, 1, totalPages);
+
+            var pageList = specializations.ToList();
+            var specIds = pageList.Select(s => s.Id).ToList();
+
+            var doctorCounts = specIds.Count == 0
+                ? new Dictionary<int, int>()
+                : (await _doctorRepository.GetAsync(
+                    d => specIds.Contains(d.SpecializationId),
+                    tracked: false,
+                    cancellationToken: cancellationToken))
+                  .GroupBy(d => d.SpecializationId)
+                  .ToDictionary(g => g.Key, g => g.Count());
 
             var model = new AdminSpecializationsIndexVM
             {
                 Search = term == "" ? null : term,
                 Page = page,
                 TotalPages = totalPages,
-                TotalCount = specializations.Count,
-                Items = specializations.Skip((page - 1) * PageSize).Take(PageSize)
-                    .Select(s => new SpecializationListItemVM
-                    {
-                        Id = s.Id,
-                        Name = s.Name,
-                        Description = s.Description,
-                        DoctorsCount = doctorCounts.GetValueOrDefault(s.Id)
-                    })
-                    .ToList()
+                TotalCount = totalCount,
+                Items = pageList.Select(s => new SpecializationListItemVM
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    Description = s.Description,
+                    DoctorsCount = doctorCounts.GetValueOrDefault(s.Id)
+                }).ToList()
             };
 
             return View(model);

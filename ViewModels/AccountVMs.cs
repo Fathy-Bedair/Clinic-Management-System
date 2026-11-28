@@ -46,6 +46,7 @@ namespace Clinic_Management_System.ViewModels
 
         public PGender Gender { get; set; }
 
+        [BloodType]
         [Display(Name = "Blood Type")]
         public string? BloodType { get; set; }
 

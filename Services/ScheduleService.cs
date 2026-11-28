@@ -1,12 +1,7 @@
-﻿using ScheduleDay = Clinic_Management_System.Models.DayOfWeek; 
-
-namespace Clinic_Management_System.Services
+﻿namespace Clinic_Management_System.Services
 {
     public static class ScheduleRules
     {
-        public static ScheduleDay ToScheduleDay(DateOnly date) =>
-            Enum.Parse<ScheduleDay>(date.DayOfWeek.ToString());
-
         public static List<(string Field, string Message)> ValidateTimes(TimeOnly start, TimeOnly end, int slotMinutes)
         {
             var errors = new List<(string Field, string Message)>();
@@ -31,7 +26,7 @@ namespace Clinic_Management_System.Services
     public interface IScheduleService
     {
         /// <summary>True if the doctor already has a period on that day that overlaps [start, end).</summary>
-        Task<bool> HasOverlapAsync(int doctorId, ScheduleDay day, TimeOnly start, TimeOnly end, int? excludeScheduleId, CancellationToken cancellationToken = default);
+        Task<bool> HasOverlapAsync(int doctorId, DayOfWeek day, TimeOnly start, TimeOnly end, int? excludeScheduleId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// How many UPCOMING active appointments (Pending / Confirmed) sit in the old period and would no longer be
@@ -39,8 +34,8 @@ namespace Clinic_Management_System.Services
         /// </summary>
         Task<int> CountUpcomingAffectedAsync(
             int doctorId,
-            ScheduleDay oldDay, TimeOnly oldStart, TimeOnly oldEnd,
-            ScheduleDay? newDay, TimeOnly? newStart, TimeOnly? newEnd,
+            DayOfWeek oldDay, TimeOnly oldStart, TimeOnly oldEnd,
+            DayOfWeek? newDay, TimeOnly? newStart, TimeOnly? newEnd,
             CancellationToken cancellationToken = default);
     }
 
@@ -48,57 +43,57 @@ namespace Clinic_Management_System.Services
     {
         private readonly IRepository<DoctorSchedule> _scheduleRepository;
         private readonly IRepository<Appointment> _appointmentRepository;
+        private readonly IClock _clock;
 
-        public ScheduleService(IRepository<DoctorSchedule> scheduleRepository, IRepository<Appointment> appointmentRepository)
+        public ScheduleService(IRepository<DoctorSchedule> scheduleRepository, IRepository<Appointment> appointmentRepository, IClock clock)
         {
             _scheduleRepository = scheduleRepository;
             _appointmentRepository = appointmentRepository;
+            _clock = clock;
         }
 
-        public async Task<bool> HasOverlapAsync(int doctorId, ScheduleDay day, TimeOnly start, TimeOnly end, int? excludeScheduleId, CancellationToken cancellationToken = default)
+        public Task<bool> HasOverlapAsync(int doctorId, DayOfWeek day, TimeOnly start, TimeOnly end, int? excludeScheduleId, CancellationToken cancellationToken = default)
         {
-            var sameDay = await _scheduleRepository.GetAsync(
-                s => s.DoctorId == doctorId && s.Day == day && (excludeScheduleId == null || s.Id != excludeScheduleId),
-                tracked: false,
-                cancellationToken: cancellationToken);
-
-            return sameDay.Any(s => start < s.EndTime && end > s.StartTime);
+            return  _scheduleRepository.AnyAsync(
+                s => s.DoctorId == doctorId
+                     && s.Day == day
+                     && (excludeScheduleId == null || s.Id != excludeScheduleId)
+                     && start < s.EndTime
+                     && end > s.StartTime,
+                cancellationToken);
         }
 
-        public async Task<int> CountUpcomingAffectedAsync(
+        public Task<int> CountUpcomingAffectedAsync(
             int doctorId,
-            ScheduleDay oldDay, TimeOnly oldStart, TimeOnly oldEnd,
-            ScheduleDay? newDay, TimeOnly? newStart, TimeOnly? newEnd,
+            DayOfWeek oldDay, TimeOnly oldStart, TimeOnly oldEnd,
+            DayOfWeek? newDay, TimeOnly? newStart, TimeOnly? newEnd,
             CancellationToken cancellationToken = default)
         {
-            var now = DateTime.Now;
+            var isSameDayEdit = newDay == oldDay && newStart.HasValue && newEnd.HasValue;
+
+            if (isSameDayEdit && newStart!.Value <= oldStart && newEnd!.Value >= oldEnd)
+                return Task.FromResult(0);
+
+            var now = _clock.ClinicNow;
             var today = DateOnly.FromDateTime(now);
             var nowTime = TimeOnly.FromDateTime(now);
 
-            var upcoming = await _appointmentRepository.GetAsync(
+            var newStartVal = newStart.GetValueOrDefault();
+            var newEndVal = newEnd.GetValueOrDefault();
+
+            var anchorSunday = new DateOnly(2000, 1, 2);
+            var targetDay = (int)oldDay;
+
+            return _appointmentRepository.CountAsync(
                 a => a.DoctorId == doctorId
-                     && a.AppointmentDate >= today
-                     && (a.Status == Status.Pending || a.Status == Status.Confirmed),
-                tracked: false,
-                cancellationToken: cancellationToken);
+                     && (a.Status == Status.Pending || a.Status == Status.Confirmed)
+                     && (a.AppointmentDate > today || (a.AppointmentDate == today && a.AppointmentTime > nowTime))
+                     && a.AppointmentTime >= oldStart
+                     && a.AppointmentTime < oldEnd
+                     && (!isSameDayEdit || a.AppointmentTime < newStartVal || a.AppointmentTime >= newEndVal)
+                     && EF.Functions.DateDiffDay(anchorSunday, a.AppointmentDate) % 7 == targetDay,
+                cancellationToken);
 
-            return upcoming.Count(a =>
-            {
-                if (a.AppointmentDate == today && a.AppointmentTime <= nowTime)
-                    return false;                                                    // already in the past
-
-                if (ScheduleRules.ToScheduleDay(a.AppointmentDate) != oldDay)
-                    return false;                                                    // another weekday
-
-                if (a.AppointmentTime < oldStart || a.AppointmentTime >= oldEnd)
-                    return false;                                                    // not inside the period being changed
-
-                var stillCovered = newDay == oldDay
-                                   && newStart.HasValue && newEnd.HasValue
-                                   && a.AppointmentTime >= newStart.Value && a.AppointmentTime < newEnd.Value;
-
-                return !stillCovered;
-            });
         }
     }
 }

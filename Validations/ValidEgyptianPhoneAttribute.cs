@@ -1,26 +1,46 @@
-﻿using System.ComponentModel.DataAnnotations;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace Clinic_Management_System.Validations
 {
-    public class ValidEgyptianPhoneAttribute : ValidationAttribute
+    public class ValidEgyptianPhoneAttribute : ValidationAttribute, IClientModelValidator
     {
+        private const string Pattern = @"^(\+201|01|00201)[0125][0-9]{8}$";
+
+        public ValidEgyptianPhoneAttribute()
+            : base("The phone number is incorrect. It must consist of 11 digits and start with 010, 011, 012, or 015.")
+        {
+        }
+
         protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
-        {   
-            if (value is null || string.IsNullOrWhiteSpace(value.ToString()))
-            {
+        {
+            if (value is null)
                 return ValidationResult.Success;
-            }
 
-            string phoneNumber = value.ToString()!;
-            string regexPattern = @"^(\+201|01|00201)[0125][0-9]{8}$";
+            var phoneNumber = value.ToString()?.Trim();
+            if (string.IsNullOrWhiteSpace(phoneNumber))
+                return ValidationResult.Success;
 
-            if (!Regex.IsMatch(phoneNumber, regexPattern))
+            if (!Regex.IsMatch(phoneNumber, Pattern))
             {
-                return new ValidationResult(ErrorMessage ?? "The phone number is incorrect. It must consist of 11 digits and start with 010, 011, 012, or 015.");
+                return new ValidationResult(FormatErrorMessage(validationContext.DisplayName));
             }
-            return ValidationResult.Success;
 
+            return ValidationResult.Success;
+        }
+
+        public void AddValidation(ClientModelValidationContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            MergeAttribute(context.Attributes, "data-val", "true");
+            MergeAttribute(context.Attributes, "data-val-regex", FormatErrorMessage(context.ModelMetadata.GetDisplayName()));
+            MergeAttribute(context.Attributes, "data-val-regex-pattern", Pattern);
+        }
+
+        private static void MergeAttribute(IDictionary<string, string> attributes, string key, string value)
+        {
+            if (!attributes.ContainsKey(key))
+                attributes.Add(key, value);
         }
     }
 }

@@ -7,11 +7,12 @@
 *@
 @model EditPatientProfileVM
 @using System.Globalization
+@inject IClock Clock
 @{
     ViewData["Title"] = "Edit Patient";
 
     var patientId = ViewContext.RouteData.Values["id"]?.ToString();
-    var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var today = Clock.ClinicToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     IEnumerable<SelectListItem> EnumItems(string property) =>
         Html.GetEnumSelectList(ViewData.ModelMetadata.Properties.First(p => p.Name == property).ModelType);

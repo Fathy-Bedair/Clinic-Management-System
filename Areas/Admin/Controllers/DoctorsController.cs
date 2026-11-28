@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Security.Cryptography;
 
 namespace Clinic_Management_System.Areas.Admin.Controllers
 {
@@ -19,6 +20,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
         private readonly IProfileImageStorage _imageStorage;
         private readonly IEmailSender _emailSender;
         private readonly ApplicationDbContext _context;
+        private readonly IClock _clock;
 
         public DoctorsController(
             UserManager<ApplicationUser> userManager,
@@ -27,7 +29,8 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
             IRepository<Appointment> appointmentRepository,
             IProfileImageStorage imageStorage,
             IEmailSender emailSender,
-            ApplicationDbContext context)
+            ApplicationDbContext context,
+            IClock clock)
         {
             _userManager = userManager;
             _doctorRepository = doctorRepository;
@@ -36,6 +39,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
             _imageStorage = imageStorage;
             _emailSender = emailSender;
             _context = context;
+            _clock = clock;
         }
 
         // ------------------------------------------------------------------ Index
@@ -51,16 +55,18 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
             };
             bool? active = status is null ? null : status == "active";
 
-            var doctors = (await _doctorRepository.GetAsync(
-                d => (specializationId == null || d.SpecializationId == specializationId)
-                     && (active == null || d.User.IsActive == active)
-                     && (term == "" || d.User.Name.Contains(term) || d.User.Email!.Contains(term)),
-                include: query => query.Include(d => d.User).Include(d => d.Specialization),
-                orderBy: query => query.OrderBy(d => d.User.Name),
-                tracked: false,
-                cancellationToken: cancellationToken)).ToList();
+            var (doctors, totalCount) = await _doctorRepository.GetPagedAsync(
+        pageNumber: page,
+        pageSize: PageSize,
+        expression: d => (specializationId == null || d.SpecializationId == specializationId)
+                         && (active == null || d.User.IsActive == active)
+                         && (term == "" || d.User.Name.Contains(term) || d.User.Email!.Contains(term)),
+        include: query => query.Include(d => d.User).Include(d => d.Specialization),
+        orderBy: query => query.OrderBy(d => d.User.Name),
+        tracked: false,
+        cancellationToken: cancellationToken);
 
-            var totalPages = Math.Max(1, (int)Math.Ceiling(doctors.Count / (double)PageSize));
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
             page = Math.Clamp(page, 1, totalPages);
 
             var model = new AdminDoctorsIndexVM
@@ -70,20 +76,18 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                 Status = status,
                 Page = page,
                 TotalPages = totalPages,
-                TotalCount = doctors.Count,
-                Items = doctors.Skip((page - 1) * PageSize).Take(PageSize)
-                    .Select(d => new AdminDoctorListItemVM
-                    {
-                        Id = d.Id,
-                        Name = d.User.Name,
-                        Email = d.User.Email ?? string.Empty,
-                        Picture = d.User.ProfilePicture,
-                        Specialization = d.Specialization.Name,
-                        YearsOfExperience = d.YearsOfExperience,
-                        Price = d.ConsultationFee,
-                        IsActive = d.User.IsActive
-                    })
-                    .ToList()
+                TotalCount = totalCount,
+                Items = doctors.Select(d => new AdminDoctorListItemVM
+                {
+                    Id = d.Id,
+                    Name = d.User.Name,
+                    Email = d.User.Email ?? string.Empty,
+                    Picture = d.User.ProfilePicture,
+                    Specialization = d.Specialization.Name,
+                    YearsOfExperience = d.YearsOfExperience,
+                    Price = d.ConsultationFee,
+                    IsActive = d.User.IsActive
+                }).ToList()
             };
 
             await FillSpecializationsAsync(model.Specializations, cancellationToken);
@@ -102,7 +106,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                 tracked: false,
                 cancellationToken: cancellationToken)).ToList();
 
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
 
             var model = new AdminDoctorDetailsVM
             {
@@ -170,7 +174,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                     IsActive = true
                 };
 
-                string randomPassword = "Dr@" + Guid.NewGuid().ToString("N").Substring(0, 6) + "Aa1";
+                string randomPassword = GenerateTemporaryPassword();
 
                 var result = await _userManager.CreateAsync(user, randomPassword);
                 if(!result.Succeeded)
@@ -416,7 +420,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
 
             var user = doctor.User;
 
-            string newPassword = "Dr@" + Guid.NewGuid().ToString("N").Substring(0, 6) + "Aa1";
+            string newPassword = GenerateTemporaryPassword();
 
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
             var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
@@ -441,7 +445,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
             <p>Best regards,<br/>Clinic Administration</p>
         </div>";
 
-            await _emailSender.SendEmailAsync(user.Email, subject, message);
+            await _emailSender.SendEmailAsync(user.Email!, subject, message);
 
             TempData["success-notification"] = "The password has been securely reset and emailed to the doctor.";
             return RedirectToAction(nameof(Details), new { id });
@@ -457,7 +461,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
 
         private async Task<IEnumerable<Appointment>> UpcomingAsync(int doctorId, CancellationToken cancellationToken)
         {
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
             var today = DateOnly.FromDateTime(now);
 
             var candidates = await _appointmentRepository.GetAsync(
@@ -523,6 +527,29 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                 return "0" + phoneNumber.Substring(4);
 
             return phoneNumber;
+        }
+
+        private static string GenerateTemporaryPassword(int length = 12)
+        {
+            const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+            const string lower = "abcdefghijkmnopqrstuvwxyz";
+            const string digits = "23456789";
+            const string symbols = "!@#$%*?_-";
+            const string all = upper + lower + digits + symbols;
+
+            var chars = new char[length];
+            chars[0] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
+            chars[1] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+            chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+            chars[3] = symbols[RandomNumberGenerator.GetInt32(symbols.Length)];
+
+            for (var i = 4; i < length; i++)
+            {
+                chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+            }
+
+            RandomNumberGenerator.Shuffle(chars.AsSpan());
+            return new string(chars);
         }
 
         private void AddErrors(IdentityResult result)

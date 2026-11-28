@@ -6,7 +6,7 @@
         public int CompletedVisitsCount { get; set; }
         public int PrescriptionsCount { get; set; }
 
-        public List<DashboardAppointmentVM> UpcomingAppointments { get; set; }
+        public List<DashboardAppointmentVM> UpcomingAppointments { get; set; } = new();
 
         public DashboardAppointmentVM? LastVisit { get; set; }
     }

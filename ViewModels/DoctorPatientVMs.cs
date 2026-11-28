@@ -30,7 +30,7 @@
         public string? Phone { get; set; }
         public int Age { get; set; }
         public string Gender { get; set; } = string.Empty;
-        public string BloodType { get; set; } = string.Empty;
+        public string? BloodType { get; set; } = string.Empty;
 
         public List<PatientAppointmentRowVM> Appointments { get; set; } = new();
         public List<PatientRecordRowVM> Records { get; set; } = new();

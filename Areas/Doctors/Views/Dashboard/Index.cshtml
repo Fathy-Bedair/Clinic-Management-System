@@ -6,6 +6,7 @@
 *@
 @model DoctorDashboardVM
 @using System.Globalization
+@inject IClock Clock
 @{
     ViewData["Title"] = "Dashboard";
 
@@ -80,7 +81,7 @@
 <!-- Today's agenda -->
 <div class="card card-primary card-outline mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h3 class="card-title">Today &middot; @DateTime.Now.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)</h3>
+        <h3 class="card-title">Today &middot; @Clock.ClinicToday.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)</h3>
         <a asp-area="Doctors" asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary btn-sm">All appointments</a>
     </div>
 

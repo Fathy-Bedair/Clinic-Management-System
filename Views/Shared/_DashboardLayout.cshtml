@@ -22,7 +22,7 @@
     must import the namespace that contains ApplicationUser (the default MVC template already imports the project namespace).
 *@
 @using Microsoft.AspNetCore.Identity
-@inject UserManager<ApplicationUser> UserManager
+@inject IClock Clock
 @{
     var area = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
     var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
@@ -31,14 +31,13 @@
     // The area names are plural (Patients / Doctors) only to avoid clashing with the entity names - show the role in singular
     var roleLabel = area switch { "Patients" => "Patient", "Doctors" => "Doctor", _ => area };
     var showBreadcrumb = !string.Equals(controller, "Dashboard", StringComparison.OrdinalIgnoreCase);
-
-    var user = await UserManager.GetUserAsync(User);
-    var displayName = user?.Name ?? User.Identity?.Name ?? "";
+ 
+    var displayName = User.FindFirstValue(SD.ClaimFullName) ?? User.Identity?.Name ?? "User";
 
     // TODO: if ProfilePicture stores only a file name, build the full path here (e.g. "~/images/profiles/" + name)
-    var avatar = string.IsNullOrWhiteSpace(user?.ProfilePicture)
+    var avatar = string.IsNullOrWhiteSpace(User.FindFirstValue(SD.ClaimProfilePicture))
         ? Url.Content("~/adminlte/assets/img/avatar.png")
-        : user.ProfilePicture;
+        : User.FindFirstValue(SD.ClaimProfilePicture);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -238,7 +237,7 @@
         </main>
 
         <footer class="app-footer">
-            <strong>&copy; @DateTime.Now.Year Clinic.</strong> All rights reserved.
+            <strong>&copy; @Clock.ClinicNow.Year Clinic.</strong> All rights reserved.
         </footer>
 
     </div>

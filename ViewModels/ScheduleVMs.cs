@@ -25,7 +25,7 @@
         public int Id { get; set; }  
 
         [Required(ErrorMessage = "Please choose a day.")]
-        public Models.DayOfWeek? Day { get; set; }
+        public DayOfWeek? Day { get; set; }
 
         [Required(ErrorMessage = "Please choose a start time.")]
         [Display(Name = "Start time")]

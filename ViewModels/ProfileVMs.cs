@@ -25,8 +25,9 @@ namespace Clinic_Management_System.ViewModels
         [Display(Name = "Gender")]
         public PGender Gender { get; set; }
 
+        [BloodType]
         [Display(Name = "Blood Type")]
-        public string BloodType { get; set; }
+        public string? BloodType { get; set; }
     }
 
     public class ChangePasswordVM

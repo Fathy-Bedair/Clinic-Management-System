@@ -14,17 +14,20 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
         private readonly IRepository<Doctor> _doctorRepository;
         private readonly IRepository<Specialization> _specializationRepository;
         private readonly ApplicationDbContext _context;
+        private readonly IClock _clock;
 
         public AppointmentsController(
             IRepository<Appointment> appointmentRepository,
             IRepository<Doctor> doctorRepository,
             IRepository<Specialization> specializationRepository,
-            ApplicationDbContext context)
+            ApplicationDbContext context,
+            IClock clock)
         {
             _appointmentRepository = appointmentRepository;
             _doctorRepository = doctorRepository;
             _specializationRepository = specializationRepository;
             _context = context;
+            _clock = clock;
         }
 
         // ------------------------------------------------------------------ Index
@@ -194,9 +197,11 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                 .ToList();
         }
 
-        public static bool CanCancel(Appointment a) => CanCancel(a.Status, a.AppointmentDate, a.AppointmentTime);
+        private bool CanCancel(Appointment a) =>
+            CanCancel(a.Status, a.AppointmentDate, a.AppointmentTime);
 
-        public static bool CanCancel(Status status, DateOnly date, TimeOnly time) =>
-            (status == Status.Pending || status == Status.Confirmed) && date.ToDateTime(time) > DateTime.Now;
+        private bool CanCancel(Status status, DateOnly date, TimeOnly time) =>
+            (status == Status.Pending || status == Status.Confirmed)
+            && date.ToDateTime(time) > _clock.ClinicNow;
     }
 }

@@ -49,6 +49,11 @@ namespace Clinic_Management_System.Repositories.IRepositories
             Expression<Func<T, bool>>? expression = null,
             CancellationToken cancellationToken = default);
 
+        Task<int> CountDistinctAsync<TKey>(
+            Expression<Func<T, bool>>? expression,
+            Expression<Func<T, TKey>> selector,
+            CancellationToken cancellationToken = default);
+
         // ---------- Save ----------
         Task<int> CommitAsync(CancellationToken cancellationToken = default);
     }

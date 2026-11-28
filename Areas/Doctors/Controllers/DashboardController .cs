@@ -11,61 +11,79 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
     {
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IRepository<DoctorSchedule> _scheduleRepository;
+        private readonly IClock _clock;
 
         public DashboardController(
             IRepository<Appointment> appointmentRepository,
-            IRepository<DoctorSchedule> scheduleRepository)
+            IRepository<DoctorSchedule> scheduleRepository,
+            IClock clock)
         {
             _appointmentRepository = appointmentRepository;
             _scheduleRepository = scheduleRepository;
+            _clock = clock;
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
             var today = DateOnly.FromDateTime(now);
 
-            var daysSinceSaturday = ((int)today.DayOfWeek - (int)System.DayOfWeek.Saturday + 7) % 7;
+            var daysSinceSaturday = ((int)today.DayOfWeek - (int)DayOfWeek.Saturday + 7) % 7;
             var weekStart = today.AddDays(-daysSinceSaturday);
             var weekEnd = weekStart.AddDays(6);
 
-            var allActive = (await _appointmentRepository.GetAsync(
-                a => a.Doctor.UserId == userId && a.Status != Status.Cancelled,
-                tracked: false,
-                cancellationToken: cancellationToken)).ToList();
-
-            var fromToday = (await _appointmentRepository.GetAsync(
-                a => a.Doctor.UserId == userId && a.AppointmentDate >= today && a.Status != Status.Cancelled,
+            var todays = (await _appointmentRepository.GetAsync(
+                a => a.Doctor.UserId == userId
+                     && a.AppointmentDate == today
+                     && a.Status != Status.Cancelled,
                 include: query => query.Include(a => a.Patient).ThenInclude(p => p.User)
                                        .Include(a => a.MedicalRecord),
+                orderBy: q => q.OrderBy(a => a.AppointmentTime),
                 tracked: false,
                 cancellationToken: cancellationToken)).ToList();
 
-            var todays = fromToday
-                .Where(a => a.AppointmentDate == today)
-                .OrderBy(a => a.AppointmentTime)
-                .ToList();
+            var next = todays.FirstOrDefault(a =>
+                (a.Status == Status.Pending || a.Status == Status.Confirmed)
+                && AppointmentRules.StartsAt(a) >= now);
 
-            var next = fromToday
-                .Where(a => (a.Status == Status.Pending || a.Status == Status.Confirmed)
-                            && AppointmentRules.StartsAt(a) >= now)
-                .OrderBy(AppointmentRules.StartsAt)
-                .FirstOrDefault();
+            if (next is null)
+            {
+                next = await _appointmentRepository.GetOneAsync(
+                    a => a.Doctor.UserId == userId
+                         && a.AppointmentDate > today
+                         && (a.Status == Status.Pending || a.Status == Status.Confirmed),
+                    include: query => query.Include(a => a.Patient).ThenInclude(p => p.User)
+                                           .Include(a => a.MedicalRecord),
+                    orderBy: q => q.OrderBy(a => a.AppointmentDate).ThenBy(a => a.AppointmentTime),
+                    tracked: false,
+                    cancellationToken: cancellationToken);
+            }
 
-            var hasWorkingHours = (await _scheduleRepository.GetAsync(
+            var weekCount = await _appointmentRepository.CountAsync(
+                a => a.Doctor.UserId == userId
+                     && a.Status != Status.Cancelled
+                     && a.AppointmentDate >= weekStart
+                     && a.AppointmentDate <= weekEnd,
+                cancellationToken: cancellationToken);
+
+            var totalPatients = await _appointmentRepository.CountDistinctAsync(
+                a => a.Doctor.UserId == userId && a.Status != Status.Cancelled,
+                a => a.PatientId,
+                cancellationToken);
+
+            var hasWorkingHours = await _scheduleRepository.AnyAsync(
                 s => s.Doctor.UserId == userId,
-                tracked: false,
-                cancellationToken: cancellationToken)).Any();
+                cancellationToken: cancellationToken);
 
             var model = new DoctorDashboardVM
             {
                 TodayCount = todays.Count,
-                WeekCount = allActive.Count(a => a.AppointmentDate >= weekStart && a.AppointmentDate <= weekEnd),
+                WeekCount = weekCount,
                 WeekLabel = $"{weekStart.ToString("dd MMM", CultureInfo.InvariantCulture)} - {weekEnd.ToString("dd MMM", CultureInfo.InvariantCulture)}",
 
-                TotalPatients = allActive.Select(a => a.PatientId).Distinct().Count(),
+                TotalPatients = totalPatients,
 
                 HasWorkingHours = hasWorkingHours,
                 NextAppointment = next is null ? null : ToItem(next),
@@ -75,15 +93,15 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
             return View(model);
         }
 
-        private static DoctorAppointmentVM ToItem(Appointment a) => new()
+        private DoctorAppointmentVM ToItem(Appointment a) => new()
         {
             Id = a.Id,
             StartsAt = AppointmentRules.StartsAt(a),
             PatientName = a.Patient.User.Name,
             ReasonForVisit = a.ReasonForVisit,
             Status = a.Status.ToString(),
-            CanConfirm = DoctorAppointmentRules.CanConfirm(a),
-            CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(a)
+            CanConfirm = DoctorAppointmentRules.CanConfirm(a, _clock.ClinicNow),
+            CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(a, _clock.ClinicNow)
         };
     }
 }

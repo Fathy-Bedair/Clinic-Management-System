@@ -56,7 +56,7 @@
                 return $"\"{name}\" is larger than {MaxFileSizeBytes / (1024 * 1024)} MB.";
 
             // The extension alone can be faked (virus.exe renamed to report.pdf): check the real file signature too
-            if (!await HasValidSignatureAsync(file, extension, cancellationToken))
+            if (!await FileSignatureValidator.HasValidSignatureAsync(file, extension, cancellationToken))
                 return $"\"{name}\" is not a valid {extension.TrimStart('.').ToUpperInvariant()} file.";
 
             return null;
@@ -98,24 +98,6 @@
 
             try { File.Delete(path); }
             catch (IOException) { /* a leftover file is harmless; never fail the request for it */ }
-        }
-
-        private static async Task<bool> HasValidSignatureAsync(IFormFile file, string extension, CancellationToken cancellationToken)
-        {
-            var header = new byte[8];
-            int read;
-            await using (var stream = file.OpenReadStream())
-            {
-                read = await stream.ReadAsync(header.AsMemory(0, header.Length), cancellationToken);
-            }
-
-            return extension.ToLowerInvariant() switch
-            {
-                ".pdf" => read >= 5 && header[0] == 0x25 && header[1] == 0x50 && header[2] == 0x44 && header[3] == 0x46 && header[4] == 0x2D,   // %PDF-
-                ".png" => read >= 8 && header.SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
-                ".jpg" or ".jpeg" => read >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
-                _ => false
-            };
         }
     }
 }

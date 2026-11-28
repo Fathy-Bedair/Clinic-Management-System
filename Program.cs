@@ -1,10 +1,10 @@
-using Clinic_Management_System.Utitlies.DbInitializer;
+using Clinic_Management_System.Utilities.DbInitializer;
 
 namespace Clinic_Management_System
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -14,9 +14,11 @@ namespace Clinic_Management_System
 
             var app = builder.Build();
 
-            var scope = app.Services.CreateScope();
-            var service = scope.ServiceProvider.GetService<IDbInitializer>();
-            service!.Initialize();
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var dbInitializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
+                await dbInitializer.InitializeAsync();
+            }
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
@@ -30,7 +32,9 @@ namespace Clinic_Management_System
             app.UseStaticFiles();
             app.UseRouting();
 
+            app.UseAuthentication();
             app.UseAuthorization();
+            app.UseRateLimiter();
 
             app.MapStaticAssets();
             app.MapControllerRoute(
@@ -38,7 +42,7 @@ namespace Clinic_Management_System
                 pattern: "{area=Public}/{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }

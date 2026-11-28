@@ -13,17 +13,20 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IRepository<Attachment> _attachmentRepository;
         private readonly IMedicalFileStorage _storage;
+        private readonly IClock _clock;
 
         public MedicalRecordsController(
             IRepository<MedicalRecord> recordRepository,
             IRepository<Appointment> appointmentRepository,
             IRepository<Attachment> attachmentRepository,
-            IMedicalFileStorage storage)
+            IMedicalFileStorage storage,
+            IClock clock)
         {
             _recordRepository = recordRepository;
             _appointmentRepository = appointmentRepository;
             _attachmentRepository = attachmentRepository;
             _storage = storage;
+            _clock = clock;
         }
 
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -289,7 +292,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 return RedirectToAction(nameof(Details), new { id = appointment.MedicalRecord.Id });
             }
 
-            if (!DoctorAppointmentRules.CanWriteRecord(appointment))
+            if (!DoctorAppointmentRules.CanWriteRecord(appointment, _clock.ClinicNow))
             {
                 TempData["error-notification"] = "A medical record can only be written for a Confirmed appointment whose time has started.";
                 return RedirectToAction("Details", "Appointments", new { area = "Doctors", id = appointment.Id });

@@ -6,10 +6,11 @@
 *@
 @model EditPatientProfileVM
 @using System.Globalization
+@inject IClock Clock
 @{
     ViewData["Title"] = "My Profile";
 
-    var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var today = DateOnly.FromDateTime(Clock.ClinicNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     IEnumerable<SelectListItem> EnumItems(string property) =>
         Html.GetEnumSelectList(ViewData.ModelMetadata.Properties.First(p => p.Name == property).ModelType);
@@ -59,7 +60,7 @@
                         </div>
 
                         <div class="col-md-6 mb-4">
-                            <label asp-for="BloodType" class="form-label fw-semibold text-secondary">Blood Type <span class="text-danger">*</span></label>
+                            <label asp-for="BloodType" class="form-label fw-semibold text-secondary">Blood Type</label>
                             <select asp-for="BloodType" class="form-select">
                                 <option value="">-- Select Blood Type --</option>
                                 <option value="A+">A+</option>

@@ -8,16 +8,18 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
     public class DashboardController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly IClock _clock;
 
-        public DashboardController(ApplicationDbContext context)
+        public DashboardController(ApplicationDbContext context, IClock clock)
         {
             _context = context;
+            _clock = clock;
         }
 
         // ------------------------------------------------------------------ Index
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            var today = DateOnly.FromDateTime(DateTime.Now);
+            var today = _clock.ClinicToday;
             var monthStart = new DateOnly(today.Year, today.Month, 1);
             var nextMonthStart = monthStart.AddMonths(1);
 
@@ -44,7 +46,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
         [HttpGet]
         public async Task<IActionResult> GetChartData(CancellationToken cancellationToken)
         {
-            var today = DateOnly.FromDateTime(DateTime.Now);
+            var today = _clock.ClinicToday;
 
             var firstDay = today.AddDays(-29);
 

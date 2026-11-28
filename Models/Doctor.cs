@@ -1,6 +1,4 @@
-﻿using Clinic_Management_System.Validations;
-
-namespace Clinic_Management_System.Models
+﻿namespace Clinic_Management_System.Models
 {
     public class Doctor
     {
@@ -10,16 +8,10 @@ namespace Clinic_Management_System.Models
         public string? Bio { get; set; }
         public decimal ConsultationFee { get; set; }
         public int YearsOfExperience { get; set; }
-
-        [ValidateNever]
         public ApplicationUser User { get; set; } = null!;
-        [ValidateNever]
         public Specialization Specialization { get; set; } = null!;
-        [ValidateNever]
-        public List<DoctorSchedule> Schedules { get; set; }
-        [ValidateNever]
-        public List<Appointment> Appointments { get; set; }
-        [ValidateNever]
-        public List<MedicalRecord> MedicalRecords { get; set; }
+        public List<DoctorSchedule> Schedules { get; set; }= new();
+        public List<Appointment> Appointments { get; set; }= new();
+        public List<MedicalRecord> MedicalRecords { get; set; }= new();
     }
 }

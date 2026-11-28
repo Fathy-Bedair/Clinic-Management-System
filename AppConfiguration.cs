@@ -1,9 +1,11 @@
 ﻿using Clinic_Management_System.Options;
 using Clinic_Management_System.Services;
-using Clinic_Management_System.Utitlies;
-using Clinic_Management_System.Utitlies.DbInitializer;
+using Clinic_Management_System.Utilities.DbInitializer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Clinic_Management_System
 {
@@ -22,7 +24,6 @@ namespace Clinic_Management_System
             services.AddScoped<IRepository<Doctor>, Repository<Doctor>>();
             services.AddScoped<IRepository<Appointment>, Repository<Appointment>>();
             services.AddScoped<IRepository<Patient>, Repository<Patient>>();
-            services.AddScoped<IRepository<Appointment>, Repository<Appointment>>();
             services.AddScoped<IRepository<MedicalRecord>, Repository<MedicalRecord>>();
             services.AddScoped<IRepository<Attachment>, Repository<Attachment>>();
             services.AddScoped<IRepository<ApplicationUserOTP>, Repository<ApplicationUserOTP>>();
@@ -31,6 +32,8 @@ namespace Clinic_Management_System
             services.AddScoped<IScheduleService, ScheduleService>();
             services.AddScoped<IMedicalFileStorage, MedicalFileStorage>();
             services.AddScoped<IProfileImageStorage, ProfileImageStorage>();
+
+            services.AddSingleton<IClock, ClinicClock>();
 
 
             services.AddTransient<IEmailSender, EmailSender>();
@@ -46,12 +49,51 @@ namespace Clinic_Management_System
                 option.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
                 .AddEntityFrameworkStores<ApplicationDbContext>()
-                .AddDefaultTokenProviders();
+                .AddDefaultTokenProviders()
+                .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>();
 
             services.Configure<SecurityStampValidatorOptions>(options =>
             options.ValidationInterval = TimeSpan.FromMinutes(2));
 
             services.Configure<ClinicInfo>(configuration.GetSection(ClinicInfo.SectionName));
+
+
+            services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+                options.OnRejected = async (context, cancellationToken) =>
+                {
+                    context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                    await context.HttpContext.Response.WriteAsync(
+                        "Too many requests. Please wait a minute and try again.",
+                        cancellationToken);
+                };
+
+                options.AddPolicy("auth", httpContext =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        }));
+
+                options.AddPolicy("booking", httpContext =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                                      ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                                      ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        }));
+            });
+
+            services.AddHostedService<ExpiredOtpCleanupService>();
         }
     }
 }

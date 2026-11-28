@@ -26,6 +26,7 @@ namespace Clinic_Management_System.DataAccess.EntityConfigurations
             builder.HasIndex(a => new { a.DoctorId, a.AppointmentDate, a.AppointmentTime })
                 .IsUnique()
                 .HasFilter("[Status] <> 2");
+            builder.HasIndex(a => new { a.PatientId, a.AppointmentDate });
             builder.Property(a => a.Fee)
                 .HasPrecision(18, 2);
         }

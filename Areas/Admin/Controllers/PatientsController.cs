@@ -16,17 +16,20 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
         private readonly IRepository<Patient> _patientRepository;
         private readonly IRepository<Appointment> _appointmentRepository;
         private readonly IEmailSender _emailSender;
+        private readonly IClock _clock;
 
         public PatientsController(
             UserManager<ApplicationUser> userManager,
             IRepository<Patient> patientRepository,
             IRepository<Appointment> appointmentRepository,
-            IEmailSender emailSender)
+            IEmailSender emailSender,
+            IClock clock)
         {
             _userManager = userManager;
             _patientRepository = patientRepository;
             _appointmentRepository = appointmentRepository;
             _emailSender = emailSender;
+            _clock = clock;
         }
 
         // ------------------------------------------------------------------ Index
@@ -42,18 +45,20 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
             };
             bool? active = status is null ? null : status == "active";
 
-            var patients = (await _patientRepository.GetAsync(
-                p => (active == null || p.User.IsActive == active)
-                     && (term == ""
-                         || p.User.Name.Contains(term)
-                         || p.User.Email!.Contains(term)
-                         || p.User.PhoneNumber!.Contains(term)),
+            var (patients, totalCount) = await _patientRepository.GetPagedAsync(
+                pageNumber: page,
+                pageSize: PageSize,
+                expression: p => (active == null || p.User.IsActive == active)
+                                 && (term == ""
+                                     || p.User.Name.Contains(term)
+                                     || p.User.Email!.Contains(term)
+                                     || p.User.PhoneNumber!.Contains(term)),
                 include: query => query.Include(p => p.User),
                 orderBy: query => query.OrderBy(p => p.User.Name),
                 tracked: false,
-                cancellationToken: cancellationToken)).ToList();
+                cancellationToken: cancellationToken);
 
-            var totalPages = Math.Max(1, (int)Math.Ceiling(patients.Count / (double)PageSize));
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
             page = Math.Clamp(page, 1, totalPages);
 
             var model = new AdminPatientsIndexVM
@@ -62,20 +67,18 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                 Status = status,
                 Page = page,
                 TotalPages = totalPages,
-                TotalCount = patients.Count,
-                Items = patients.Skip((page - 1) * PageSize).Take(PageSize)
-                    .Select(p => new AdminPatientListItemVM
-                    {
-                        Id = p.Id,
-                        Name = p.User.Name,
-                        Email = p.User.Email ?? string.Empty,
-                        Phone = p.User.PhoneNumber,
-                        Age = AgeOf(p.DateOfBirth),
-                        Gender = p.Gender.ToString(),
-                        CreatedAt = p.User.CreatedAt,
-                        IsActive = p.User.IsActive
-                    })
-                    .ToList()
+                TotalCount = totalCount,
+                Items = patients.Select(p => new AdminPatientListItemVM
+                {
+                    Id = p.Id,
+                    Name = p.User.Name,
+                    Email = p.User.Email ?? string.Empty,
+                    Phone = p.User.PhoneNumber,
+                    Age = AgeOf(p.DateOfBirth),
+                    Gender = p.Gender.ToString(),
+                    CreatedAt = p.User.CreatedAt,
+                    IsActive = p.User.IsActive
+                }).ToList()
             };
 
             return View(model);
@@ -95,7 +98,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                 tracked: false,
                 cancellationToken: cancellationToken)).ToList();
 
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
 
             var model = new AdminPatientDetailsVM
             {
@@ -107,7 +110,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
                 DateOfBirth = patient.DateOfBirth,
                 Age = AgeOf(patient.DateOfBirth),
                 Gender = patient.Gender.ToString(),
-                BloodType = patient.BloodType.ToString(),
+                BloodType = patient.BloodType,
                 CreatedAt = patient.User.CreatedAt,
                 IsActive = patient.User.IsActive,
 
@@ -162,7 +165,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
 
             model.Email = patient.User.Email ?? string.Empty;
 
-            if (model.DateOfBirth > DateOnly.FromDateTime(DateTime.Today))
+            if (model.DateOfBirth > _clock.ClinicToday)
                 ModelState.AddModelError(nameof(model.DateOfBirth), "Date of birth can't be in the future.");
 
             if (!ModelState.IsValid)
@@ -287,7 +290,7 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
 
         private async Task<IEnumerable<Appointment>> UpcomingAsync(int patientId, CancellationToken cancellationToken)
         {
-            var now = DateTime.Now;
+            var now = _clock.ClinicNow;
             var today = DateOnly.FromDateTime(now);
             var currentTime = TimeOnly.FromDateTime(now);
 
@@ -302,9 +305,9 @@ namespace Clinic_Management_System.Areas.Admin.Controllers
             return candidates;
         }
 
-        public static int AgeOf(DateOnly dateOfBirth)
+        private int AgeOf(DateOnly dateOfBirth)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = _clock.ClinicToday;
             var age = today.Year - dateOfBirth.Year;
             if (dateOfBirth > today.AddYears(-age))
                 age--;

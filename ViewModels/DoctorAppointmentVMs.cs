@@ -44,7 +44,7 @@
         public string? PatientPhone { get; set; }
         public int? PatientAge { get; set; }
         public string PatientGender { get; set; } = string.Empty;
-        public string PatientBloodType { get; set; } = string.Empty;
+        public string? PatientBloodType { get; set; } = string.Empty;
 
         // Allowed transitions
         public bool CanConfirm { get; set; }

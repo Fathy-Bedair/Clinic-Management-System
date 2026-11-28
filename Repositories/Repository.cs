@@ -75,6 +75,11 @@ namespace Clinic_Management_System.Repositories
             if (pageSize < 1) pageSize = 10;
 
             var totalCount = await CountAsync(expression, cancellationToken);
+            if (totalCount == 0)
+                return (Enumerable.Empty<T>(), 0);
+
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+            pageNumber = Math.Clamp(pageNumber, 1, totalPages);
 
             var items = await BuildQuery(expression, include, orderBy, tracked)
                 .Skip((pageNumber - 1) * pageSize)
@@ -100,6 +105,19 @@ namespace Clinic_Management_System.Repositories
             return expression is null
                 ? await _dbSet.CountAsync(cancellationToken)
                 : await _dbSet.CountAsync(expression, cancellationToken);
+        }
+
+        public async Task<int> CountDistinctAsync<TKey>(
+            Expression<Func<T, bool>>? expression,
+            Expression<Func<T, TKey>> selector,
+            CancellationToken cancellationToken = default)
+        {
+            IQueryable<T> query = _dbSet.AsNoTracking();
+
+            if (expression is not null)
+                query = query.Where(expression);
+
+            return await query.Select(selector).Distinct().CountAsync(cancellationToken);
         }
 
         // ---------- Save ----------

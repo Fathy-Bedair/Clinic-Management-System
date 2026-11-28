@@ -39,7 +39,7 @@
                 return $"The picture is larger than {MaxFileSizeBytes / (1024 * 1024)} MB.";
 
             // The extension alone can be faked: check the real file signature as well
-            if (!await HasValidSignatureAsync(file, extension, cancellationToken))
+            if (!await FileSignatureValidator.HasValidSignatureAsync(file, extension, cancellationToken))
                 return "The file is not a valid JPG or PNG image.";
 
             return null;
@@ -73,23 +73,6 @@
                     File.Delete(fullPath);
             }
             catch (IOException) { /* a leftover picture is harmless; never fail the request for it */ }
-        }
-
-        private static async Task<bool> HasValidSignatureAsync(IFormFile file, string extension, CancellationToken cancellationToken)
-        {
-            var header = new byte[8];
-            int read;
-            await using (var stream = file.OpenReadStream())
-            {
-                read = await stream.ReadAsync(header.AsMemory(0, header.Length), cancellationToken);
-            }
-
-            return extension.ToLowerInvariant() switch
-            {
-                ".png" => read >= 8 && header.SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
-                ".jpg" or ".jpeg" => read >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
-                _ => false
-            };
         }
     }
 }
