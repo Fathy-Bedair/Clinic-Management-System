@@ -5,7 +5,7 @@
 *@
 @model DoctorMedicalRecordDetailsVM
 @using System.Globalization
-@using System.IO
+@using Clinic_Management_System.Services
 @{
     ViewData["Title"] = "Medical Record";
 
@@ -126,9 +126,21 @@
         </div>
 
         <div class="d-grid gap-2 mb-4">
-            <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
-                <i class="bi bi-pencil me-1"></i> Edit record
-            </a>
+            @if (Model.CanEdit)
+            {
+                <a asp-area="Doctors" asp-controller="MedicalRecords" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">
+                    <i class="bi bi-pencil me-1"></i> Edit record
+                </a>
+            }
+            else
+            {
+                <button type="button" class="btn btn-secondary" disabled>
+                    <i class="bi bi-lock-fill me-1"></i> Record locked
+                </button>
+                <small class="text-secondary text-center">
+                    Records lock @((int)DoctorAppointmentRules.EditRecordWindow.TotalHours) hours after creation.
+                </small>
+            }
             <a asp-area="Doctors" asp-controller="Appointments" asp-action="Details" asp-route-id="@Model.AppointmentId" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i> Back to appointment
             </a>

@@ -12,6 +12,7 @@
         public string Diagnosis { get; set; } = string.Empty;
         public string? Symptoms { get; set; }
         public string? Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
         public List<Prescription> Prescriptions { get; set; } = new();
         public List<Attachment> Attachments { get; set; } = new();
     }

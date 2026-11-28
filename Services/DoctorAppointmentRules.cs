@@ -2,6 +2,9 @@
 {
     public static class DoctorAppointmentRules
     {
+        public static readonly TimeSpan WriteRecordWindow = TimeSpan.FromHours(10);
+        public static readonly TimeSpan EditRecordWindow = TimeSpan.FromHours(24);
+
         public static bool CanConfirm(Appointment a, DateTime now) =>
             CanConfirm(a.Status, AppointmentRules.StartsAt(a), now);
 
@@ -20,6 +23,13 @@
             CanWriteRecord(a.Status, AppointmentRules.StartsAt(a), a.MedicalRecord is not null, now);
 
         public static bool CanWriteRecord(Status status, DateTime startsAt, bool hasMedicalRecord, DateTime now) =>
-            status == Status.Confirmed && startsAt <= now && !hasMedicalRecord;
+            status == Status.Confirmed
+            && startsAt <= now
+            && now <= startsAt.Add(WriteRecordWindow)
+            && !hasMedicalRecord;
+
+        public static bool CanEditRecord(MedicalRecord record, DateTime now) =>
+            record.CreatedAt != default
+            && now <= record.CreatedAt.Add(EditRecordWindow);
     }
 }

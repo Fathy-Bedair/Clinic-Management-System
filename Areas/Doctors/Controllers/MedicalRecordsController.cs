@@ -80,6 +80,7 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                     AppointmentId = appointment.Id,
                     PatientId = appointment.PatientId, 
                     DoctorId = appointment.DoctorId,
+                    CreatedAt = _clock.ClinicNow,
                     Diagnosis = model.Diagnosis.Trim(),
                     Symptoms = Clean(model.Symptoms),
                     Notes = Clean(model.Notes),
@@ -119,6 +120,10 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
             if (record is null)
                 return NotFound();
 
+            var blocked = CheckCanEdit(record);
+            if (blocked is not null)
+                return blocked;
+
             var model = new MedicalRecordFormVM
             {
                 Id = record.Id,
@@ -150,6 +155,10 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
             var record = await GetOwnRecordAsync(model.Id, tracked: true, cancellationToken);
             if (record is null)
                 return NotFound();
+
+            var blocked = CheckCanEdit(record);
+            if (blocked is not null)
+                return blocked;
 
             FillDisplay(model, record);
 
@@ -219,6 +228,8 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
                 Id = record.Id,
                 AppointmentId = record.AppointmentId,
                 StartsAt = record.Appointment is null ? null : AppointmentRules.StartsAt(record.Appointment),
+                CreatedAt = record.CreatedAt,
+                CanEdit = DoctorAppointmentRules.CanEditRecord(record, _clock.ClinicNow),
                 PatientName = record.Patient.User.Name,
                 Diagnosis = record.Diagnosis,
                 Symptoms = record.Symptoms,
@@ -294,8 +305,20 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
 
             if (!DoctorAppointmentRules.CanWriteRecord(appointment, _clock.ClinicNow))
             {
-                TempData["error-notification"] = "A medical record can only be written for a Confirmed appointment whose time has started.";
+                TempData["error-notification"] = $"A medical record can only be written for a Confirmed appointment within {(int)DoctorAppointmentRules.WriteRecordWindow.TotalHours} hours of its start time.";
                 return RedirectToAction("Details", "Appointments", new { area = "Doctors", id = appointment.Id });
+            }
+
+            return null;
+        }
+
+        private IActionResult? CheckCanEdit(MedicalRecord record)
+        {
+            if (!DoctorAppointmentRules.CanEditRecord(record, _clock.ClinicNow))
+            {
+                TempData["error-notification"] =
+                    $"This medical record is locked. Editing is only allowed within {(int)DoctorAppointmentRules.EditRecordWindow.TotalHours} hours of creation.";
+                return RedirectToAction(nameof(Details), new { id = record.Id });
             }
 
             return null;

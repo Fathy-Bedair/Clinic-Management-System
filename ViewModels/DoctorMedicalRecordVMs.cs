@@ -48,10 +48,11 @@
         public int AppointmentId { get; set; }
         public DateTime? StartsAt { get; set; }
         public string PatientName { get; set; } = string.Empty;
-
         public string Diagnosis { get; set; } = string.Empty;
         public string? Symptoms { get; set; }
         public string? Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public bool CanEdit { get; set; }
 
         public List<PrescriptionItemVM> Prescriptions { get; set; } = new();
         public List<AttachmentItemVM> Attachments { get; set; } = new();
