@@ -35,55 +35,85 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
 
             var term = search?.Trim() ?? string.Empty;
             var userId = CurrentUserId;
-
-            
-            var all = (await _appointmentRepository.GetAsync(
-                a => a.Doctor.UserId == userId
-                     && (statusFilter == null || a.Status == statusFilter)
-                     && (term == "" || a.Patient.User.Name.Contains(term)),
-                include: query => query.Include(a => a.Patient).ThenInclude(p => p.User)
-                                       .Include(a => a.MedicalRecord),
-                tracked: false,
-                cancellationToken: cancellationToken)).ToList();
-
-            // The three tabs split the agenda by DATE: before today / today / after today
             var today = _clock.ClinicToday;
 
-            var todays = all.Where(a => a.AppointmentDate == today)
-                            .OrderBy(a => a.AppointmentTime).ToList();
-            var upcoming = all.Where(a => a.AppointmentDate > today)
-                              .OrderBy(a => a.AppointmentDate).ThenBy(a => a.AppointmentTime).ToList();
-            var past = all.Where(a => a.AppointmentDate < today)
-                          .OrderByDescending(a => a.AppointmentDate).ThenByDescending(a => a.AppointmentTime).ToList();
+            var baseQuery = _appointmentRepository.Query()
+                .Where(a => a.Doctor.UserId == userId
+                         && (statusFilter == null || a.Status == statusFilter)
+                         && (term == "" || a.Patient.User.Name.Contains(term)));
 
-            var selected = todays;
-            if (filter == "upcoming")
-            {
-                selected = upcoming;
-            }
-            else if (filter == "past")
-            {
-                selected = past;
-            }
+            var todayQuery = baseQuery.Where(a => a.AppointmentDate == today);
+            var upcomingQuery = baseQuery.Where(a => a.AppointmentDate > today);
+            var pastQuery = baseQuery.Where(a => a.AppointmentDate < today);
 
-            var totalPages = Math.Max(1, (int)Math.Ceiling(selected.Count / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            var todayCount = await todayQuery.CountAsync(cancellationToken);
+            var upcomingCount = await upcomingQuery.CountAsync(cancellationToken);
+            var pastCount = await pastQuery.CountAsync(cancellationToken);
 
-            var doctorAppointmentsIndexVM = new DoctorAppointmentsIndexVM
+            var (selectedQuery, selectedCount) = filter switch
             {
-                Filter = filter,
-                StatusFilter = statusFilter?.ToString(),
-                Search = term == "" ? null : term,
-                Page = page,
-                TotalPages = totalPages,
-                TodayCount = todays.Count,
-                UpcomingCount = upcoming.Count,
-                PastCount = past.Count,
-                StatusOptions = Enum.GetNames<Status>().ToList(),
-                Items = selected.Skip((page - 1) * PageSize).Take(PageSize).Select(ToListItem).ToList()
+                "upcoming" => (upcomingQuery.OrderBy(a => a.AppointmentDate).ThenBy(a => a.AppointmentTime), upcomingCount),
+                "past" => (pastQuery.OrderByDescending(a => a.AppointmentDate).ThenByDescending(a => a.AppointmentTime), pastCount),
+                _ => (todayQuery.OrderBy(a => a.AppointmentTime), todayCount)
             };
 
-            return View(doctorAppointmentsIndexVM);
+            var totalPages = Math.Max(1, (int)Math.Ceiling(selectedCount / (double)PageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            var items = new List<DoctorAppointmentVM>();
+
+            if (selectedCount > 0)
+            {
+                var now = _clock.ClinicNow;
+
+                var rows = await selectedQuery
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(a => new
+                    {
+                        a.Id,
+                        a.AppointmentDate,
+                        a.AppointmentTime,
+                        a.Status,
+                        a.ReasonForVisit,
+                        PatientName = a.Patient.User.Name,
+                        HasMedicalRecord = a.MedicalRecord != null
+                    })
+                    .ToListAsync(cancellationToken);
+
+
+                items = rows.Select(r =>
+                {
+                    var startsAt = r.AppointmentDate.ToDateTime(r.AppointmentTime);
+
+                    return new DoctorAppointmentVM
+                    {
+                        Id = r.Id,
+                        StartsAt = startsAt,
+                        PatientName = r.PatientName,
+                        ReasonForVisit = r.ReasonForVisit,
+                        Status = r.Status.ToString(),
+                        CanConfirm = DoctorAppointmentRules.CanConfirm(r.Status, startsAt, now),
+                        CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(r.Status, startsAt, r.HasMedicalRecord, now)
+                    };
+                }).ToList();
+            }
+                var doctorAppointmentsIndexVM = new DoctorAppointmentsIndexVM
+                {
+                    Filter = filter,
+                    StatusFilter = statusFilter?.ToString(),
+                    Search = term == "" ? null : term,
+                    Page = page,
+                    TotalPages = totalPages,
+                    TodayCount = todayCount,
+                    UpcomingCount = upcomingCount,
+                    PastCount = pastCount,
+                    StatusOptions = Enum.GetNames<Status>().ToList(),
+                    Items = items
+                };
+
+                return View(doctorAppointmentsIndexVM);
+            
         }
 
         public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
@@ -188,17 +218,6 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
             !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
                 ? LocalRedirect(returnUrl)
                 : RedirectToAction(nameof(Details), new { id });
-
-        private DoctorAppointmentVM ToListItem(Appointment a) => new()
-        {
-            Id = a.Id,
-            StartsAt = AppointmentRules.StartsAt(a),
-            PatientName = a.Patient.User.Name,
-            ReasonForVisit = a.ReasonForVisit,
-            Status = a.Status.ToString(),
-            CanConfirm = DoctorAppointmentRules.CanConfirm(a, _clock.ClinicNow),
-            CanWriteRecord = DoctorAppointmentRules.CanWriteRecord(a, _clock.ClinicNow)
-        };
 
         // ASSUMPTION: Patient.DateOfBirth is a DateOnly
         private int AgeOf(DateOnly dateOfBirth)

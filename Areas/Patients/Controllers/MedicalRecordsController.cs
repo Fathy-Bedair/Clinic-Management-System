@@ -13,6 +13,7 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
         // They can only be reached through Download(), which checks that the file belongs to the signed-in patient.
         // CONVENTION: Attachment.FilePath = file name relative to this folder. The future Doctor upload must save here.
         private const string StorageFolder = "App_Data/MedicalFiles";
+        private const int PageSize = 10;
 
         private readonly IRepository<MedicalRecord> _recordRepository;
         private readonly IRepository<Attachment> _attachmentRepository;
@@ -31,24 +32,63 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
 
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        public async Task<IActionResult> Index(CancellationToken cancellationToken)
+        public async Task<IActionResult> Index(int page = 1, CancellationToken cancellationToken = default)
         {
-            var records = await _recordRepository.GetAsync(
-                r => r.Patient.UserId == CurrentUserId,
-                include: q => q.Include(r => r.Appointment)
-                               .Include(r => r.Doctor).ThenInclude(d => d.User)
-                               .Include(r => r.Doctor).ThenInclude(d => d.Specialization)
-                               .Include(r => r.Prescriptions)
-                               .Include(r => r.Attachments),
-                tracked: false,
-                cancellationToken: cancellationToken);
+            var userId = CurrentUserId;
 
-            var items = records
-                .Select(ToListItem)
-                .OrderByDescending(i => i.StartsAt ?? DateTime.MinValue)
-                .ToList();
 
-            return View(items);
+            var baseQuery = _recordRepository.Query()
+                .Where(r => r.Patient.UserId == userId);
+
+            var totalCount = await baseQuery.CountAsync(cancellationToken);
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            var rows = totalCount == 0
+                ? new()
+                : await baseQuery
+                    .OrderByDescending(r => r.Appointment != null ? (DateOnly?)r.Appointment.AppointmentDate : null)
+                    .ThenByDescending(r => r.Appointment != null ? (TimeOnly?)r.Appointment.AppointmentTime : null)
+                    .ThenByDescending(r => r.Id)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(r => new
+                    {
+                        r.Id,
+                        r.AppointmentId,
+                        AppointmentDate = r.Appointment != null ? (DateOnly?)r.Appointment.AppointmentDate : null,
+                        AppointmentTime = r.Appointment != null ? (TimeOnly?)r.Appointment.AppointmentTime : null,
+                        DoctorName = r.Doctor.User.Name,
+                        SpecializationName = r.Doctor.Specialization.Name,
+                        r.Diagnosis,
+                        PrescriptionsCount = r.Prescriptions!.Count(),
+                        AttachmentsCount = r.Attachments!.Count()
+                    })
+                    .ToListAsync(cancellationToken);
+
+            var items = rows.Select(r => new MedicalRecordListItemVM
+            {
+                Id = r.Id,
+                AppointmentId = r.AppointmentId,
+                StartsAt = r.AppointmentDate.HasValue && r.AppointmentTime.HasValue
+            ? r.AppointmentDate.Value.ToDateTime(r.AppointmentTime.Value)
+            : null,
+                DoctorName = r.DoctorName,
+                SpecializationName = r.SpecializationName,
+                DiagnosisPreview = Truncate(r.Diagnosis, 80),
+                PrescriptionsCount = r.PrescriptionsCount,
+                AttachmentsCount = r.AttachmentsCount
+            }).ToList();
+
+            var model = new MedicalRecordsIndexVM
+            {
+                Page = page,
+                TotalPages = totalPages,
+                TotalCount = totalCount,
+                Items = items
+            };
+
+            return View(model);
         }
 
         public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)

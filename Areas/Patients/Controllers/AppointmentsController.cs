@@ -40,46 +40,64 @@ namespace Clinic_Management_System.Areas.Patients.Controllers
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken, string filter = "upcoming", int page = 1)
         {
-            filter = filter.ToLower();
-
-            var all = (await _appointmentRepository.GetAsync(
-                a => a.Patient.UserId == CurrentUserId,
-                include: q => q.Include(a => a.Doctor).ThenInclude(d => d.User)
-                               .Include(a => a.Doctor).ThenInclude(d => d.Specialization),
-                tracked: false,
-                cancellationToken: cancellationToken)).ToList();
+            filter = filter?.ToLowerInvariant() switch
+            {
+                "past" => "past",
+                "cancelled" => "cancelled",
+                _ => "upcoming"
+            };
 
             var now = _clock.ClinicNow;
-            bool IsCancelled(Appointment a) => a.Status == Status.Cancelled;
-            bool IsUpcoming(Appointment a) =>
-                (a.Status == Status.Pending || a.Status == Status.Confirmed) && AppointmentRules.StartsAt(a) >= now;
+            var today = DateOnly.FromDateTime(now);
+            var currentTime = TimeOnly.FromDateTime(now);
 
-            var upcoming = all.Where(IsUpcoming).OrderBy(AppointmentRules.StartsAt).ToList();
-            var cancelled = all.Where(IsCancelled).OrderByDescending(AppointmentRules.StartsAt).ToList();
-            var past = all.Where(a => !IsCancelled(a) && !IsUpcoming(a)).OrderByDescending(AppointmentRules.StartsAt).ToList();
+            var baseQuery = _appointmentRepository.Query()
+                .Where(a => a.Patient.UserId == CurrentUserId);
 
-            var selected = upcoming;
-            if (filter == "past")
+            var cancelledQuery = baseQuery.Where(a => a.Status == Status.Cancelled);
+
+            var upcomingQuery = baseQuery.Where(a =>
+                (a.Status == Status.Pending || a.Status == Status.Confirmed)
+                && (a.AppointmentDate > today || (a.AppointmentDate == today && a.AppointmentTime >= currentTime)));
+
+            var pastQuery = baseQuery.Where(a =>
+                a.Status != Status.Cancelled
+                && ((a.Status != Status.Pending && a.Status != Status.Confirmed)
+                    || a.AppointmentDate < today
+                    || (a.AppointmentDate == today && a.AppointmentTime < currentTime)));
+
+            var upcomingCount = await upcomingQuery.CountAsync(cancellationToken);
+            var pastCount = await pastQuery.CountAsync(cancellationToken);
+            var cancelledCount = await cancelledQuery.CountAsync(cancellationToken);
+
+            var (selectedQuery, selectedCount) = filter switch
             {
-                selected = past;
-            }
-            else if (filter == "cancelled")
-            {
-                selected = cancelled;
-            }
+                "past" => (pastQuery.OrderByDescending(a => a.AppointmentDate).ThenByDescending(a => a.AppointmentTime), pastCount),
+                "cancelled" => (cancelledQuery.OrderByDescending(a => a.AppointmentDate).ThenByDescending(a => a.AppointmentTime), cancelledCount),
+                _ => (upcomingQuery.OrderBy(a => a.AppointmentDate).ThenBy(a => a.AppointmentTime), upcomingCount)
+            };
 
-            var totalPages = Math.Max(1, (int)Math.Ceiling(selected.Count / (double)PageSize));
+            var totalPages = Math.Max(1, (int)Math.Ceiling(selectedCount / (double)PageSize));
             page = Math.Clamp(page, 1, totalPages);
+
+            var pagedItems = selectedCount == 0
+        ? new List<Appointment>()
+        : await selectedQuery
+            .Include(a => a.Doctor).ThenInclude(d => d.User)
+            .Include(a => a.Doctor).ThenInclude(d => d.Specialization)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
+            .ToListAsync(cancellationToken);
 
             var appointmentsIndexVM = new AppointmentsIndexVM
             {
                 Filter = filter,
                 Page = page,
                 TotalPages = totalPages,
-                UpcomingCount = upcoming.Count,
-                PastCount = past.Count,
-                CancelledCount = cancelled.Count,
-                Items = selected.Skip((page - 1) * PageSize).Take(PageSize).Select(ToListItem).ToList()
+                UpcomingCount = upcomingCount,
+                PastCount = pastCount,
+                CancelledCount = cancelledCount,
+                Items = pagedItems.Select(ToListItem).ToList()
             };
 
             return View(appointmentsIndexVM);

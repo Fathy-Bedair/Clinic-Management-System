@@ -1,10 +1,11 @@
 ﻿namespace Clinic_Management_System.Validations
 {
+    [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter, AllowMultiple = false)]
     public class BloodTypeAttribute : ValidationAttribute, IClientModelValidator
     {
         private const string Pattern = @"^(A|B|AB|O)[+-]$";
 
-        private static readonly HashSet<string> AllowedTypes = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> AllowedTypes = new(StringComparer.Ordinal)
         {
             "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"
         };

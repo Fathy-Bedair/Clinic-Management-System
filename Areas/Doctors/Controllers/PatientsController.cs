@@ -32,54 +32,111 @@ namespace Clinic_Management_System.Areas.Doctors.Controllers
             var term = search?.Trim() ?? string.Empty;
             var userId = CurrentUserId;
 
-            var appointments = (await _appointmentRepository.GetAsync(
-                a => a.Doctor.UserId == userId
-                     && a.Status != Status.Cancelled
-                     && (term == "" || a.Patient.User.Name.Contains(term)),
-                include: query => query.Include(a => a.Patient).ThenInclude(p => p.User),
-                tracked: false,
-                cancellationToken: cancellationToken)).ToList();
+            var baseQuery = _appointmentRepository.Query()
+                .Where(a => a.Doctor.UserId == userId
+                         && a.Status != Status.Cancelled
+                         && (term == "" || a.Patient.User.Name.Contains(term)));
 
-            var now = _clock.ClinicNow;
+            var totalCount = await baseQuery
+                .Select(a => a.PatientId)
+                .Distinct()
+                .CountAsync(cancellationToken);
 
-            var patients = appointments
-                .GroupBy(a => a.PatientId)
-                .Select(group =>
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            if (totalCount == 0)
+            {
+                return View(new DoctorPatientsIndexVM
                 {
-                    var patient = group.First().Patient;
+                    Search = term == "" ? null : term,
+                    Page = page,
+                    TotalPages = totalPages,
+                    TotalCount = 0,
+                    Items = new List<DoctorPatientListItemVM>()
+                });
+            }
 
-                    return new DoctorPatientListItemVM
-                    {
-                        PatientId = patient.Id,
-                        Name = patient.User.Name,
-                        Phone = patient.User.PhoneNumber,
-                        Age = AgeOf(patient.DateOfBirth),
-                        Gender = patient.Gender.ToString(),
-                        AppointmentsCount = group.Count(),
-                        LastVisit = group
-                            .Where(a => a.Status == Status.Completed)
-                            .Select(a => (DateTime?)AppointmentRules.StartsAt(a))
-                            .Max(),
-                        NextAppointment = group
-                            .Where(a => (a.Status == Status.Pending || a.Status == Status.Confirmed)
-                                        && AppointmentRules.StartsAt(a) >= now)
-                            .Select(a => (DateTime?)AppointmentRules.StartsAt(a))
-                            .Min()
-                    };
+            var pagedPatients = await baseQuery
+                .GroupBy(a => new
+                {
+                    a.PatientId,
+                    a.Patient.User.Name,
+                    a.Patient.User.PhoneNumber,
+                    a.Patient.DateOfBirth,
+                    a.Patient.Gender
+                })
+                .Select(g => new
+                {
+                    g.Key.PatientId,
+                    g.Key.Name,
+                    g.Key.PhoneNumber,
+                    g.Key.DateOfBirth,
+                    g.Key.Gender,
+                    AppointmentsCount = g.Count()
                 })
                 .OrderBy(p => p.Name)
-                .ToList();
+                .Skip((page - 1) * PageSize)
+                .Take(PageSize)
+                .ToListAsync(cancellationToken);
 
-            var totalPages = Math.Max(1, (int)Math.Ceiling(patients.Count / (double)PageSize));
-            page = Math.Clamp(page, 1, totalPages);
+            var pagePatientIds = pagedPatients.Select(p => p.PatientId).ToList();
+
+            var now = _clock.ClinicNow;
+            var today = DateOnly.FromDateTime(now);
+            var currentTime = TimeOnly.FromDateTime(now);
+
+            var lastVisits = await _appointmentRepository.Query()
+                .Where(a => a.Doctor.UserId == userId
+                         && pagePatientIds.Contains(a.PatientId)
+                         && a.Status == Status.Completed)
+                .GroupBy(a => a.PatientId)
+                .Select(g => g
+                    .OrderByDescending(a => a.AppointmentDate)
+                    .ThenByDescending(a => a.AppointmentTime)
+                    .First())
+                .ToListAsync(cancellationToken);
+
+            var nextAppointments = await _appointmentRepository.Query()
+                .Where(a => a.Doctor.UserId == userId
+                         && pagePatientIds.Contains(a.PatientId)
+                         && (a.Status == Status.Pending || a.Status == Status.Confirmed)
+                         && (a.AppointmentDate > today || (a.AppointmentDate == today && a.AppointmentTime >= currentTime)))
+                .GroupBy(a => a.PatientId)
+                .Select(g => g
+                    .OrderBy(a => a.AppointmentDate)
+                    .ThenBy(a => a.AppointmentTime)
+                    .First())
+                .ToListAsync(cancellationToken);
+
+            var lastVisitMap = lastVisits.ToDictionary(
+                x => x.PatientId,
+                x => x.AppointmentDate.ToDateTime(x.AppointmentTime));
+
+
+            var nextAppointmentMap = nextAppointments.ToDictionary(
+                x => x.PatientId,
+                x => x.AppointmentDate.ToDateTime(x.AppointmentTime));
+
+            var items = pagedPatients.Select(p => new DoctorPatientListItemVM
+            {
+                PatientId = p.PatientId,
+                Name = p.Name,
+                Phone = p.PhoneNumber,
+                Age = AgeOf(p.DateOfBirth),
+                Gender = p.Gender.ToString(),
+                AppointmentsCount = p.AppointmentsCount,
+                LastVisit = lastVisitMap.TryGetValue(p.PatientId, out var lastVisit) ? lastVisit : (DateTime?)null,
+                NextAppointment = nextAppointmentMap.TryGetValue(p.PatientId, out var nextApp) ? nextApp : (DateTime?)null
+            }).ToList();
 
             var model = new DoctorPatientsIndexVM
             {
                 Search = term == "" ? null : term,
                 Page = page,
                 TotalPages = totalPages,
-                TotalCount = patients.Count,
-                Items = patients.Skip((page - 1) * PageSize).Take(PageSize).ToList()
+                TotalCount = totalCount,
+                Items = items
             };
 
             return View(model);

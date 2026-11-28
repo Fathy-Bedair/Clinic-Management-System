@@ -55,7 +55,7 @@ namespace Clinic_Management_System.Utilities.DbInitializer
                 }
 
                 // Seed a super admin user
-                if (_userManager.FindByEmailAsync(adminEmail).GetAwaiter().GetResult() == null)
+                if (await _userManager.FindByEmailAsync(adminEmail) == null)
                 {
                     var superAdmin = new ApplicationUser
                     {
@@ -65,22 +65,20 @@ namespace Clinic_Management_System.Utilities.DbInitializer
                         EmailConfirmed = true,
                         IsActive = true
                     };
-                    var result = _userManager.CreateAsync(superAdmin, adminPassword).GetAwaiter().GetResult();
+                    var result = await _userManager.CreateAsync(superAdmin, adminPassword);
                     if (result.Succeeded)
                     {
-                        _userManager.AddToRoleAsync(superAdmin, SD.Super_Admin_Role).GetAwaiter().GetResult();
+                        var addRoleResult = await _userManager.AddToRoleAsync(superAdmin, SD.Super_Admin_Role);
+                        if (!addRoleResult.Succeeded)
+                        {
+                            var errors = string.Join(", ", addRoleResult.Errors.Select(e => e.Description));
+                            throw new InvalidOperationException($"Failed to assign SuperAdmin role: {errors}");
+                        }
                     }
                     else
                     {
                         var errors = string.Join(", ", result.Errors.Select(e => e.Description));
                         _logger.LogError("Failed to seed SuperAdmin user: {Errors}", errors);
-                    }
-
-                    var addRoleResult = await _userManager.AddToRoleAsync(superAdmin, SD.Super_Admin_Role);
-                    if (!addRoleResult.Succeeded)
-                    {
-                        var errors = string.Join(", ", addRoleResult.Errors.Select(e => e.Description));
-                        throw new InvalidOperationException($"Failed to assign SuperAdmin role: {errors}");
                     }
                 }
             }

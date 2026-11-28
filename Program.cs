@@ -1,4 +1,5 @@
 using Clinic_Management_System.Utilities.DbInitializer;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Clinic_Management_System
 {
@@ -9,7 +10,8 @@ namespace Clinic_Management_System
             var builder = WebApplication.CreateBuilder(args);
 
             // Add services to the container.
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
             builder.Services.RegisterConfig(builder.Configuration);
 
             var app = builder.Build();

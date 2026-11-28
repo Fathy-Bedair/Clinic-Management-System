@@ -62,6 +62,9 @@ namespace Clinic_Management_System.Repositories
             return await query.FirstOrDefaultAsync(cancellationToken);
         }
 
+        public IQueryable<T> Query(bool tracked = false)
+            => tracked ? _dbSet : _dbSet.AsNoTracking();
+
         public async Task<(IEnumerable<T> Items, int TotalCount)> GetPagedAsync(
             int pageNumber,
             int pageSize,

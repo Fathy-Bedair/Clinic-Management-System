@@ -52,6 +52,19 @@ namespace Clinic_Management_System
                 .AddDefaultTokenProviders()
                 .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>();
 
+            services.ConfigureApplicationCookie(options =>
+            {
+                options.LoginPath = "/Public/Account/Login";
+                options.LogoutPath = "/Public/Account/Logout";
+                options.AccessDeniedPath = "/Public/Account/AccessDenied";
+
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                options.SlidingExpiration = true;
+                options.ExpireTimeSpan = TimeSpan.FromHours(12);
+            });
+
             services.Configure<SecurityStampValidatorOptions>(options =>
             options.ValidationInterval = TimeSpan.FromMinutes(2));
 

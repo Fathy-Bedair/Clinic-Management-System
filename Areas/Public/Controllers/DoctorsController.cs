@@ -24,23 +24,25 @@ namespace Clinic_Management_System.Areas.Public.Controllers
         {
             var term = name?.Trim() ?? string.Empty;
 
-            var doctors = (await _doctorRepository.GetAsync(
-                            d => d.User.IsActive
+            var (doctors, totalCount) = await _doctorRepository.GetPagedAsync(
+                pageNumber: page,
+                pageSize: PageSize,
+                expression: d => d.User.IsActive
                                  && (specializationId == null || d.SpecializationId == specializationId)
                                  && (term == "" || d.User.Name.Contains(term)),
-                            include: query => query.Include(d => d.User).Include(d => d.Specialization),
-                            orderBy: query => query.OrderBy(d => d.User.Name),
-                            tracked: false,
-                            cancellationToken: cancellationToken)).ToList();
+                include: query => query.Include(d => d.User).Include(d => d.Specialization),
+                orderBy: query => query.OrderBy(d => d.User.Name),
+                tracked: false,
+                cancellationToken: cancellationToken);
 
-            var totalPages = Math.Max(1, (int)Math.Ceiling(doctors.Count / (double)PageSize));
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
             page = Math.Clamp(page, 1, totalPages);
 
 
             var specializations = await _specializationRepository.GetAsync(
-                            orderBy: query => query.OrderBy(s => s.Name),
-                            tracked: false,
-                            cancellationToken: cancellationToken);
+                orderBy: query => query.OrderBy(s => s.Name),
+                tracked: false,
+                cancellationToken: cancellationToken);
 
             var model = new DoctorsListVM
             {
@@ -48,18 +50,16 @@ namespace Clinic_Management_System.Areas.Public.Controllers
                 SpecializationId = specializationId,
                 Page = page,
                 TotalPages = totalPages,
-                TotalCount = doctors.Count,
+                TotalCount = totalCount,
                 Specializations = specializations.Select(s => new SelectListItem(s.Name, s.Id.ToString())).ToList(),
-                Doctors = doctors.Skip((page - 1) * PageSize).Take(PageSize)
-                    .Select(d => new DoctorCardVM
-                    {
-                        Id = d.Id,
-                        Name = d.User.Name,
-                        Picture = d.User.ProfilePicture,
-                        Specialization = d.Specialization.Name,
-                        YearsOfExperience = d.YearsOfExperience
-                    })
-                    .ToList()
+                Doctors = doctors.Select(d => new DoctorCardVM
+                {
+                    Id = d.Id,
+                    Name = d.User.Name,
+                    Picture = d.User.ProfilePicture,
+                    Specialization = d.Specialization.Name,
+                    YearsOfExperience = d.YearsOfExperience
+                }).ToList()
             };
 
             return View(model);

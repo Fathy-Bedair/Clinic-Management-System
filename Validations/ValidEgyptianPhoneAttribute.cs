@@ -2,9 +2,13 @@
 
 namespace Clinic_Management_System.Validations
 {
-    public class ValidEgyptianPhoneAttribute : ValidationAttribute, IClientModelValidator
+    [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter, AllowMultiple = false)]
+    public partial class ValidEgyptianPhoneAttribute : ValidationAttribute, IClientModelValidator
     {
         private const string Pattern = @"^(\+201|01|00201)[0125][0-9]{8}$";
+
+        [GeneratedRegex(Pattern, RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+        private static partial Regex EgyptianPhoneRegex();
 
         public ValidEgyptianPhoneAttribute()
             : base("The phone number is incorrect. It must consist of 11 digits and start with 010, 011, 012, or 015.")
@@ -20,7 +24,7 @@ namespace Clinic_Management_System.Validations
             if (string.IsNullOrWhiteSpace(phoneNumber))
                 return ValidationResult.Success;
 
-            if (!Regex.IsMatch(phoneNumber, Pattern))
+            if (!EgyptianPhoneRegex().IsMatch(phoneNumber))
             {
                 return new ValidationResult(FormatErrorMessage(validationContext.DisplayName));
             }

@@ -32,6 +32,8 @@ namespace Clinic_Management_System.Repositories.IRepositories
             bool tracked = true,
             CancellationToken cancellationToken = default);
 
+        IQueryable<T> Query(bool tracked = false);
+
         Task<(IEnumerable<T> Items, int TotalCount)> GetPagedAsync(
             int pageNumber,
             int pageSize,

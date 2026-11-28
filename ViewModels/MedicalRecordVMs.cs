@@ -1,5 +1,13 @@
 ﻿namespace Clinic_Management_System.ViewModels
 {
+    public class MedicalRecordsIndexVM
+    {
+        public int Page { get; set; }
+        public int TotalPages { get; set; }
+        public int TotalCount { get; set; }
+        public IReadOnlyList<MedicalRecordListItemVM> Items { get; set; } = Array.Empty<MedicalRecordListItemVM>();
+    }
+
     public class MedicalRecordListItemVM
     {
         public int Id { get; set; }

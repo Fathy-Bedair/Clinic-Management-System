@@ -3,7 +3,10 @@
     public static class DoctorAppointmentRules
     {
         public static bool CanConfirm(Appointment a, DateTime now) =>
-        a.Status == Status.Pending && AppointmentRules.StartsAt(a) > now;
+            CanConfirm(a.Status, AppointmentRules.StartsAt(a), now);
+
+        public static bool CanConfirm(Status status, DateTime startsAt, DateTime now) =>
+            status == Status.Pending && startsAt > now;
 
         public static bool CanCancel(Appointment a, DateTime now) =>
             (a.Status == Status.Pending || a.Status == Status.Confirmed)
@@ -14,6 +17,9 @@
 
         /// <summary>Needs a.MedicalRecord to be loaded (Include) - otherwise it looks like "no record yet".</summary>
         public static bool CanWriteRecord(Appointment a, DateTime now) =>
-            a.Status == Status.Confirmed && AppointmentRules.StartsAt(a) <= now && a.MedicalRecord is null;
+            CanWriteRecord(a.Status, AppointmentRules.StartsAt(a), a.MedicalRecord is not null, now);
+
+        public static bool CanWriteRecord(Status status, DateTime startsAt, bool hasMedicalRecord, DateTime now) =>
+            status == Status.Confirmed && startsAt <= now && !hasMedicalRecord;
     }
 }
